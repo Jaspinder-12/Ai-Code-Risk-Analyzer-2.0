@@ -1,0 +1,22 @@
+<div class="flex items-center justify-between mb-2">
+  <h3 class="font-semibold text-slate-800 text-base">Results:</h3>
+  <div class="flex items-center gap-2">
+    <button
+      type="button"
+      onclick="copyAuditJson(this)"
+      data-json="{{ raw_json_pretty }}"
+      class="px-3 py-1 text-xs bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-medium transition cursor-pointer"
+    >Copy JSON</button>
+    <a
+      href="/api/export/pdf?audit_id={{ audit_id }}&scope=all"
+      target="_blank"
+      class="px-3 py-1 text-xs bg-rose-100 hover:bg-rose-200 text-rose-800 rounded font-medium transition"
+    >Export PDF</a>
+    <a
+      href="/api/export/csv?audit_id={{ audit_id }}&scope=all"
+      download
+      class="px-3 py-1 text-xs bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded font-medium transition"
+    >Export CSV</a>
+  </div>
+</div>
+<pre class="bg-slate-100 p-4 rounded-lg font-mono text-xs overflow-x-auto border border-slate-300 text-slate-800">{{ raw_json_pretty }}</pre>

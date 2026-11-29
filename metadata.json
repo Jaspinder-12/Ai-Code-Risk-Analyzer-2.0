@@ -1,0 +1,6 @@
+{
+  "name": "AI Code Risk Analyzer",
+  "description": "AI-powered security risk analyzer for Python code. Detects SQL injection, command injection, unsafe eval, path traversal, hardcoded secrets, and generates security audits with mitigation guidance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,27 @@
+# ==============================================================================
+# Docker Compose for AI Code Risk Analyzer (Full-Stack Rust)
+# ==============================================================================
+services:
+  aicoderisk:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aicoderisk-rust-app
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      - PORT=3000
+      - RUST_LOG=${RUST_LOG:-ai_code_risk_analyzer=info,tower_http=info}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - APP_URL=${APP_URL:-http://localhost:3000}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp

@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Code Risk Analyzer</title>
+  <meta name="description" content="Full-stack Rust AI-powered security risk analyzer for Python, JavaScript/TypeScript, Rust, Go, Java, PHP, and C/C++. Detects SQL injection, XSS, command injection, unsafe memory/eval, path traversal, and hardcoded secrets with remediation guidance." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/app.css" />
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans antialiased">
+  <!-- Top Bar (Three-Zone Contract) -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30 px-4 lg:px-8 py-3 flex items-center justify-between gap-8">
+    <!-- Zone 1: Brand Wordmark -->
+    <a href="/" class="text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 flex items-center gap-2.5">
+      <span class="w-8 h-8 rounded-lg bg-cyan-600/20 border border-cyan-500/30 flex items-center justify-center">
+        <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0-10.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.75c0 5.592 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.57-.598-3.75h-.152c-3.196 0-6.1-1.25-8.25-3.286Zm0 13.036h.008v.008H12v-.008Z"/>
+        </svg>
+      </span>
+      <span>AICodeRisk</span>
+    </a>
+
+    <!-- Zone 2: Concise Navigation Links -->
+    <nav class="hidden md:flex items-center gap-6 text-xs font-medium text-slate-300">
+      <a href="/?mode=modern" class="hover:text-white transition-colors whitespace-nowrap shrink-0 {% if mode == "modern" %}text-cyan-400 font-semibold{% endif %}">Workbench</a>
+      <a href="/?mode=classic" class="hover:text-white transition-colors whitespace-nowrap shrink-0 {% if mode == "classic" %}text-cyan-400 font-semibold{% endif %}">Classic View</a>
+      <button type="button" onclick="openUploadModal()" class="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer">Upload Guide</button>
+      <a href="https://github.com/Jaspinder-12/AI-Code-Risk-Analyzer" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors whitespace-nowrap shrink-0">GitHub Repo</a>
+    </nav>
+
+    <!-- Zone 3: Single Primary Action -->
+    <div class="flex items-center gap-3 shrink-0">
+      <a
+        href="/api/download-project-zip"
+        download="ai-code-risk-analyzer.zip"
+        class="px-4 py-2 text-xs font-semibold text-white bg-cyan-600 hover:bg-cyan-500 rounded-lg transition-colors whitespace-nowrap shrink-0"
+      >Download Offline ZIP</a>
+    </div>
+  </header>
+
+  {% if mode == "classic" %}
+  <!-- Classic HTML View -->
+  <main class="flex-1 max-w-4xl w-full mx-auto p-6 md:p-12">
+    <div class="bg-white text-slate-900 rounded-xl p-8 shadow-2xl border border-slate-200">
+      <div class="border-b border-slate-200 pb-4 mb-6">
+        <h2 class="text-2xl font-bold text-slate-900">AICodeRisk: Security Analyzer</h2>
+        <p class="text-slate-600 text-sm mt-1">Input source code below for multi-language Rust + Gemini security analysis:</p>
+      </div>
+
+      <form hx-post="/htmx/classic-analyze" hx-target="#classic-results" hx-swap="innerHTML" hx-indicator="#classic-spinner">
+        <textarea
+          name="code"
+          rows="14"
+          placeholder="Paste Python, JavaScript/TypeScript, Rust, Go, Java, PHP, or C/C++ code here..."
+          class="w-full font-mono text-sm p-4 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 mb-4"
+        >{{ initial_code }}</textarea>
+
+        <div class="flex items-center gap-4 mb-6 flex-wrap">
+          <select
+            name="language"
+            aria-label="Source language"
+            class="px-3 py-2.5 bg-slate-50 border border-slate-300 rounded text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-cyan-500"
+          >
+            <option value="auto">Auto-detect</option>
+            <option value="python" selected>Python</option>
+            <option value="javascript">JavaScript</option>
+            <option value="typescript">TypeScript</option>
+            <option value="rust">Rust</option>
+            <option value="go">Go</option>
+            <option value="java">Java</option>
+            <option value="php">PHP</option>
+            <option value="cpp">C / C++</option>
+            <option value="csharp">C#</option>
+            <option value="ruby">Ruby</option>
+            <option value="bash">Shell / Bash</option>
+            <option value="sql">SQL</option>
+            <option value="dependencies">Dependency Manifest</option>
+            <option value="cicd">CI/CD &amp; Infra Config</option>
+          </select>
+          <button type="submit" class="px-6 py-2.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded font-medium shadow transition cursor-pointer">
+            Analyze Code
+          </button>
+          <span id="classic-spinner" class="htmx-indicator text-slate-500 italic text-sm">Analyzing... Please wait.</span>
+        </div>
+      </form>
+
+      <div id="classic-results" class="mt-6">
+        <h3 class="font-semibold text-slate-800 text-base mb-2">Results:</h3>
+        <pre class="bg-slate-100 p-4 rounded-lg font-mono text-xs overflow-x-auto border border-slate-300 text-slate-500">Analysis results will appear here...</pre>
+      </div>
+    </div>
+  </main>
+  {% else %}
+  <!-- Modern Interactive Rust Security Workbench -->
+  <main class="flex-1 p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-7xl mx-auto w-full">
+    <!-- Left Column: Code Editor & Presets -->
+    <div class="lg:col-span-7 flex flex-col gap-4">
+      <!-- Presets Bar -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-slate-300 tracking-wide">Test Vulnerability Templates</span>
+          <span class="text-[11px] text-slate-500">Click to load multi-language sample</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          {% for preset in presets %}
+          <button
+            type="button"
+            hx-get="/htmx/preset/{{ preset.id }}"
+            hx-target="#editor-section"
+            hx-swap="outerHTML"
+            class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 transition cursor-pointer whitespace-nowrap shrink-0"
+            title="{{ preset.description }}"
+          >{{ preset.name }} · {{ preset.language_badge() }}</button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Editor Section (HTMX target for presets) -->
+      <form
+        id="editor-section"
+        hx-post="/htmx/analyze"
+        hx-target="#results-panel"
+        hx-swap="innerHTML"
+        hx-indicator="#scan-indicator"
+        class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col flex-1"
+      >
+        <!-- Editor Header -->
+        <div class="bg-slate-950/60 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2">
+            <span id="editor-filename" class="text-xs font-mono font-medium text-slate-200">{{ initial_filename }}</span>
+            <span id="editor-stats" class="text-[11px] text-slate-400 font-mono tabular-nums">({{ initial_lines.len() }} lines)</span>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <input type="hidden" id="editor-file-path" name="file_path" value="{{ initial_filename }}" />
+            <select
+              id="language-select"
+              name="language"
+              onchange="onLanguageChange(this.value)"
+              aria-label="Source language"
+              class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 focus:outline-none focus:border-cyan-500/60 transition cursor-pointer"
+            >
+              <option value="auto">Auto-detect</option>
+              <option value="python" {% if initial_language == "python" %}selected{% endif %}>Python</option>
+              <option value="javascript" {% if initial_language == "javascript" %}selected{% endif %}>JavaScript</option>
+              <option value="typescript" {% if initial_language == "typescript" %}selected{% endif %}>TypeScript</option>
+              <option value="rust" {% if initial_language == "rust" %}selected{% endif %}>Rust</option>
+              <option value="go" {% if initial_language == "go" %}selected{% endif %}>Go</option>
+              <option value="java" {% if initial_language == "java" %}selected{% endif %}>Java</option>
+              <option value="php" {% if initial_language == "php" %}selected{% endif %}>PHP</option>
+              <option value="cpp" {% if initial_language == "cpp" %}selected{% endif %}>C / C++</option>
+              <option value="csharp" {% if initial_language == "csharp" %}selected{% endif %}>C#</option>
+              <option value="ruby" {% if initial_language == "ruby" %}selected{% endif %}>Ruby</option>
+              <option value="bash" {% if initial_language == "bash" %}selected{% endif %}>Shell / Bash</option>
+              <option value="sql" {% if initial_language == "sql" %}selected{% endif %}>SQL</option>
+              <option value="dependencies" {% if initial_language == "dependencies" %}selected{% endif %}>Dependency Manifest</option>
+              <option value="cicd" {% if initial_language == "cicd" %}selected{% endif %}>CI/CD &amp; Config</option>
+            </select>
+            <button
+              type="button"
+              id="history-toggle-btn"
+              onclick="openHistoryDrawer()"
+              aria-controls="history-drawer"
+              aria-expanded="false"
+              class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
+              title="View recent security scan history"
+            >
+              <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+              </svg>
+              <span>History</span>
+              <span id="history-count-label" class="font-mono text-cyan-300 tabular-nums">(0)</span>
+            </button>
+            <input type="file" id="source-file-input" accept=".py,.pth,.js,.jsx,.ts,.tsx,.mjs,.cjs,.rs,.go,.java,.php,.c,.cpp,.cc,.h,.hpp,.cs,.rb,.kt,.swift,.sh,.sql,.txt,.toml,.lock,.json,.yml,.yaml,.tf,.env" class="hidden" onchange="loadUploadedSourceFile(this)" />
+            <button
+              type="button"
+              onclick="document.getElementById('source-file-input').click()"
+              class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+            >Upload File</button>
+            <button
+              type="button"
+              onclick="clearEditor()"
+              class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-rose-300 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+            >Clear</button>
+          </div>
+        </div>
+
+        <!-- Editor Body with Synchronized Line Numbers -->
+        <div class="relative flex-1 min-h-[400px] bg-slate-950 font-mono text-sm flex overflow-hidden">
+          <div id="line-numbers-gutter" class="select-none py-3 px-3 bg-slate-900/40 text-slate-600 text-right text-xs font-mono border-r border-slate-800/60 min-w-[44px] tabular-nums">
+            {% for line_num in initial_line_numbers %}
+            <div class="leading-6" data-line="{{ line_num }}">{{ line_num }}</div>
+            {% endfor %}
+          </div>
+
+          <textarea
+            id="code-textarea"
+            name="code"
+            spellcheck="false"
+            oninput="syncEditorLineNumbers()"
+            onkeydown="if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); htmx.trigger('#editor-section', 'submit'); }"
+            placeholder="Paste source code (Python, JS/TS, Rust, Go, Java, PHP, C/C++) to inspect for security vulnerabilities..."
+            class="flex-1 bg-transparent text-slate-200 p-3 leading-6 font-mono text-xs md:text-sm resize-none focus:outline-none overflow-y-auto selection:bg-cyan-500/30"
+          >{{ initial_code }}</textarea>
+        </div>
+
+        <!-- Editor Footer -->
+        <div class="bg-slate-900 px-4 py-3 border-t border-slate-800 flex items-center justify-between flex-wrap gap-3">
+          <div class="text-xs text-slate-400">
+            Multi-Language Static Scanner · Gemini 4 Hydrogen
+          </div>
+
+          <button
+            type="submit"
+            class="flex items-center gap-2 px-5 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-sm transition cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <span>Run Security Audit</span>
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Right Column: Analysis Results Panel -->
+    <div class="lg:col-span-5 flex flex-col gap-4 relative">
+      <div id="scan-indicator" class="htmx-indicator bg-slate-900 border border-slate-800 rounded-xl p-8 flex flex-col items-center justify-center text-center min-h-[200px]">
+        <div class="w-12 h-12 rounded-full border-4 border-cyan-500/20 border-t-cyan-500 animate-spin mb-3"></div>
+        <div class="text-sm font-semibold text-slate-200">Analyzing Source Code...</div>
+        <p class="text-xs text-slate-400 mt-1">Running multi-language static rules and Gemini AI audit.</p>
+      </div>
+
+      <div id="results-panel" class="flex flex-col gap-4 flex-1">
+        {{ initial_results_html|safe }}
+      </div>
+    </div>
+  </main>
+
+  <!-- Slide-Over Local Scan History Drawer -->
+  <div id="history-backdrop" class="history-backdrop" onclick="closeHistoryDrawer()" aria-hidden="true"></div>
+  <aside
+    id="history-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="history-drawer-title"
+    class="history-drawer bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col"
+  >
+    <div class="px-5 py-4 border-b border-slate-800 bg-slate-950/70 flex items-center justify-between gap-3">
+      <div>
+        <h2 id="history-drawer-title" class="text-sm font-semibold text-white">Recent Scans</h2>
+        <div id="history-drawer-meta" class="text-xs text-slate-400 font-mono tabular-nums mt-0.5">0 of 5 saved locally</div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          id="history-clear-btn"
+          onclick="clearScanHistory()"
+          class="hidden text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-rose-300 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+        >Clear</button>
+        <button
+          type="button"
+          id="history-close-btn"
+          onclick="closeHistoryDrawer()"
+          aria-label="Close scan history drawer"
+          class="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+        >&#x2715;</button>
+      </div>
+    </div>
+
+    <div id="history-list" class="flex-1 overflow-y-auto p-4 flex flex-col gap-2.5"></div>
+  </aside>
+  {% endif %}
+
+  <!-- Quiet Footer -->
+  <footer class="border-t border-slate-800/80 bg-slate-900/60 py-3 px-6 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <span>AICodeRisk</span>
+      <span class="mx-1.5">·</span>
+      <a href="https://github.com/Jaspinder-12/AI-Code-Risk-Analyzer" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline">
+        Jaspinder-12/AI-Code-Risk-Analyzer
+      </a>
+    </div>
+    <div class="flex items-center gap-3 font-mono text-[11px]">
+      <span>POST /api/analyze</span>
+      <span>·</span>
+      <span>Full-Stack Rust (Axum + HTMX)</span>
+    </div>
+  </footer>
+
+  <!-- Manual Upload & Pull Request Guide Modal -->
+  <div id="upload-guide-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+        <div>
+          <h3 class="font-semibold text-white text-sm">Upload Offline Rust Bundle to GitHub</h3>
+          <p class="text-xs text-slate-400">Step-by-step methods to push or open a Pull Request</p>
+        </div>
+        <button type="button" onclick="closeUploadModal()" class="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-slate-800 transition cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-4 text-xs text-slate-300">
+        <div class="p-3 bg-cyan-950/30 border border-cyan-800/40 rounded-xl text-cyan-200">
+          <strong>Offline ZIP Ready:</strong> Download the complete full-stack Rust archive below and upload via GitHub Web Drag &amp; Drop or local Git CLI.
+        </div>
+
+        <ol class="space-y-2.5 list-decimal list-inside">
+          <li>Download <a href="/api/download-project-zip" download="ai-code-risk-analyzer.zip" class="text-cyan-400 underline font-semibold">ai-code-risk-analyzer.zip</a> and extract it locally.</li>
+          <li>Open <a href="https://github.com/Jaspinder-12/AI-Code-Risk-Analyzer" target="_blank" rel="noopener noreferrer" class="text-cyan-400 underline font-mono">github.com/Jaspinder-12/AI-Code-Risk-Analyzer</a>.</li>
+          <li>Click <strong>Add file &rarr; Upload files</strong> (or run <code class="px-1 py-0.5 bg-slate-800 rounded text-cyan-300">cargo run --release</code> locally).</li>
+        </ol>
+
+        <div>
+          <div class="font-semibold text-white mb-1">Or open a Pull Request via Git CLI:</div>
+          <pre class="p-3 bg-slate-950 rounded-lg border border-slate-800 font-mono text-[11px] text-cyan-300 overflow-x-auto">git checkout -b feature/rust-fullstack-migration
+git add .
+git commit -m "feat: convert full-stack project to Rust (Axum + Askama/HTMX)"
+git push -u origin feature/rust-fullstack-migration
+gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
+        </div>
+      </div>
+
+      <div class="px-6 py-3 border-t border-slate-800 bg-slate-950/80 flex items-center justify-between">
+        <a href="/api/download-project-zip" download="ai-code-risk-analyzer.zip" class="text-xs text-cyan-400 hover:text-cyan-300 font-medium">Download .zip</a>
+        <button type="button" onclick="closeUploadModal()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-medium cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function syncEditorLineNumbers(highlightLine) {
+      const textarea = document.getElementById('code-textarea');
+      const gutter = document.getElementById('line-numbers-gutter');
+      const stats = document.getElementById('editor-stats');
+      if (!textarea || !gutter) return;
+      const lines = textarea.value.split('\n');
+      if (stats) stats.textContent = '(' + lines.length + ' lines, ' + textarea.value.length + ' chars)';
+      let html = '';
+      for (let i = 1; i <= lines.length; i++) {
+        const cls = highlightLine === i ? 'leading-6 text-cyan-300 font-bold' : 'leading-6 text-slate-600';
+        html += '<div class="' + cls + '" data-line="' + i + '">' + i + '</div>';
+      }
+      gutter.innerHTML = html;
+    }
+
+    function clearEditor() {
+      const textarea = document.getElementById('code-textarea');
+      if (textarea) {
+        textarea.value = '';
+        syncEditorLineNumbers();
+      }
+    }
+
+    const FILENAME_BY_LANGUAGE = {
+      auto: 'source.code',
+      python: 'source.py',
+      javascript: 'source.js',
+      typescript: 'source.ts',
+      rust: 'source.rs',
+      go: 'source.go',
+      java: 'Main.java',
+      php: 'source.php',
+      cpp: 'source.cpp',
+      csharp: 'Program.cs',
+      ruby: 'app.rb',
+      bash: 'deploy.sh',
+      sql: 'query.sql',
+      dependencies: 'requirements.txt',
+      cicd: '.github/workflows/ci.yml',
+    };
+
+    const EXT_TO_LANGUAGE = {
+      py: 'python',
+      pth: 'python',
+      js: 'javascript',
+      jsx: 'javascript',
+      mjs: 'javascript',
+      cjs: 'javascript',
+      ts: 'typescript',
+      tsx: 'typescript',
+      rs: 'rust',
+      go: 'go',
+      java: 'java',
+      php: 'php',
+      c: 'cpp',
+      cpp: 'cpp',
+      cc: 'cpp',
+      h: 'cpp',
+      hpp: 'cpp',
+      cs: 'csharp',
+      rb: 'ruby',
+      sh: 'bash',
+      sql: 'sql',
+      toml: 'dependencies',
+      lock: 'dependencies',
+      yml: 'cicd',
+      yaml: 'cicd',
+      tf: 'cicd',
+      env: 'cicd',
+    };
+
+    const LANGUAGE_DISPLAY_TO_SLUG = {
+      'Python': 'python',
+      'JavaScript': 'javascript',
+      'JavaScript / TypeScript': 'javascript',
+      'TypeScript': 'typescript',
+      'Rust': 'rust',
+      'Go': 'go',
+      'Java': 'java',
+      'PHP': 'php',
+      'C / C++': 'cpp',
+      'C#': 'csharp',
+      'Ruby': 'ruby',
+      'Shell / Bash': 'bash',
+      'SQL': 'sql',
+      'Dependency Manifest': 'dependencies',
+      'CI/CD & Infrastructure Config': 'cicd',
+    };
+
+    function onLanguageChange(langSlug, customFilename) {
+      const targetName = customFilename || FILENAME_BY_LANGUAGE[langSlug] || 'source.code';
+      const fnEl = document.getElementById('editor-filename');
+      if (fnEl) {
+        fnEl.textContent = targetName;
+      }
+      const fpInput = document.getElementById('editor-file-path');
+      if (fpInput) {
+        fpInput.value = targetName;
+      }
+    }
+
+    function loadUploadedSourceFile(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const lowerName = file.name.toLowerCase();
+      const parts = lowerName.split('.');
+      const ext = parts.length > 1 ? parts[parts.length - 1] : '';
+      let mappedLang = EXT_TO_LANGUAGE[ext] || 'auto';
+      if (lowerName === 'requirements.txt' || lowerName === 'package.json' || lowerName === 'go.mod' || lowerName === 'pom.xml') {
+        mappedLang = 'dependencies';
+      } else if (lowerName === 'dockerfile' || lowerName.startsWith('docker-compose') || lowerName === '.env' || lowerName === 'mcp.json') {
+        mappedLang = 'cicd';
+      }
+      const select = document.getElementById('language-select');
+      if (select) {
+        select.value = mappedLang;
+      }
+      onLanguageChange(mappedLang, file.name);
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const textarea = document.getElementById('code-textarea');
+        if (textarea && typeof e.target.result === 'string') {
+          textarea.value = e.target.result;
+          syncEditorLineNumbers();
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function jumpToEditorLine(lineNo) {
+      const textarea = document.getElementById('code-textarea');
+      if (!textarea) return;
+      const lines = textarea.value.split('\n');
+      const idx = Math.max(0, lineNo - 1);
+      const start = lines.slice(0, idx).join('\n').length + (idx > 0 ? 1 : 0);
+      const end = start + (lines[idx] ? lines[idx].length : 0);
+      textarea.focus();
+      textarea.setSelectionRange(start, end);
+      syncEditorLineNumbers(lineNo);
+    }
+
+    function copyAuditJson(btn) {
+      const raw = btn.getAttribute('data-json');
+      if (!raw) return;
+      navigator.clipboard.writeText(raw).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = orig; }, 1600);
+      });
+    }
+
+    function toggleExportMenu(btn) {
+      const menu = btn.parentElement.querySelector('.export-menu');
+      if (menu) menu.classList.toggle('hidden');
+    }
+
+    function setExportScope(btn, scope) {
+      const menu = btn.closest('.export-menu');
+      if (!menu) return;
+      menu.querySelectorAll('[data-scope-btn]').forEach(el => {
+        const active = el.getAttribute('data-scope-btn') === scope;
+        el.className = active
+          ? 'px-2 py-1 rounded text-left bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-500/30 cursor-pointer'
+          : 'px-2 py-1 rounded text-left bg-slate-900 text-slate-400 hover:text-white border border-slate-800 cursor-pointer';
+      });
+      const linksBox = menu.querySelector('[data-export-links]');
+      if (!linksBox) return;
+      const base = linksBox.getAttribute('data-base-query');
+      linksBox.querySelectorAll('a[data-format]').forEach(a => {
+        const fmt = a.getAttribute('data-format');
+        a.href = '/api/export/' + fmt + '?' + base + '&scope=' + scope;
+      });
+    }
+
+    function openUploadModal() {
+      document.getElementById('upload-guide-modal')?.classList.remove('hidden');
+    }
+
+    function closeUploadModal() {
+      document.getElementById('upload-guide-modal')?.classList.add('hidden');
+    }
+
+    const HISTORY_STORAGE_KEY = 'aicoderisk_scan_history_v1';
+    const MAX_HISTORY_ITEMS = 5;
+    let activeHistoryEntryId = null;
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function readScanHistory() {
+      try {
+        const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.slice(0, MAX_HISTORY_ITEMS) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function writeScanHistory(items) {
+      let bounded = items.slice(0, MAX_HISTORY_ITEMS);
+      while (bounded.length > 0) {
+        try {
+          window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(bounded));
+          return;
+        } catch (_) {
+          bounded = bounded.slice(0, bounded.length - 1);
+        }
+      }
+    }
+
+    function buildCodePreview(code) {
+      const lines = String(code || '').split('\n');
+      const firstMeaningful = lines.find(line => line.trim().length > 0) || 'Empty snippet';
+      const trimmed = firstMeaningful.trim();
+      return {
+        preview: trimmed.length > 56 ? trimmed.slice(0, 53) + '...' : trimmed,
+        lineCount: lines.length,
+      };
+    }
+
+    function formatHistoryTime(isoString) {
+      try {
+        const d = new Date(isoString);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function updateHistoryBadge() {
+      const items = readScanHistory();
+      const label = document.getElementById('history-count-label');
+      if (label) label.textContent = '(' + items.length + ')';
+      const meta = document.getElementById('history-drawer-meta');
+      if (meta) meta.textContent = items.length + ' of ' + MAX_HISTORY_ITEMS + ' saved locally';
+      const clearBtn = document.getElementById('history-clear-btn');
+      if (clearBtn) {
+        if (items.length > 0) clearBtn.classList.remove('hidden');
+        else clearBtn.classList.add('hidden');
+      }
+    }
+
+    function renderHistoryList() {
+      updateHistoryBadge();
+      const container = document.getElementById('history-list');
+      if (!container) return;
+      const items = readScanHistory();
+
+      if (items.length === 0) {
+        container.innerHTML =
+          '<div class="my-auto py-10 px-4 text-center flex flex-col items-center">' +
+            '<div class="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700/70 flex items-center justify-center mb-3 text-slate-400">' +
+              '<svg class="w-6 h-6 text-cyan-400/80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">' +
+                '<path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>' +
+              '</svg>' +
+            '</div>' +
+            '<div class="text-sm font-semibold text-slate-200">No Scans Saved Yet</div>' +
+            '<p class="text-xs text-slate-400 mt-1.5 max-w-xs leading-relaxed">Run a security audit to save up to 5 recent reports locally in your browser.</p>' +
+            '<button type="button" onclick="closeHistoryDrawer()" class="mt-4 px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition cursor-pointer">Back to Editor</button>' +
+          '</div>';
+        return;
+      }
+
+      container.innerHTML = items.map(function(entry) {
+        const isActive = entry.id === activeHistoryEntryId;
+        const risk = String(entry.riskLevel || 'Low');
+        const riskLower = risk.toLowerCase();
+        const riskColor = (riskLower === 'high' || riskLower === 'critical')
+          ? 'text-rose-400'
+          : (riskLower === 'medium' ? 'text-amber-400' : 'text-emerald-400');
+        const cardBorder = isActive
+          ? 'border-cyan-500/60 bg-slate-800/80'
+          : 'border-slate-800 bg-slate-950/70 hover:border-slate-600';
+        const issueLabel = entry.vulnCount === 1 ? '1 issue' : entry.vulnCount + ' issues';
+        const lineLabel = entry.lineCount === 1 ? '1 line' : entry.lineCount + ' lines';
+        const timeText = formatHistoryTime(entry.timestamp);
+        const langLabel = entry.language ? String(entry.language) : 'Code';
+
+        return (
+          '<div class="rounded-xl border transition ' + cardBorder + ' flex items-stretch overflow-hidden">' +
+            '<button type="button" onclick="restoreHistoryEntry(\'' + escapeHtml(entry.id) + '\')" class="flex-1 min-w-0 p-3 text-left cursor-pointer focus:outline-none">' +
+              '<div class="flex items-center justify-between gap-2 mb-1">' +
+                '<span class="text-xs font-semibold ' + riskColor + '">' + escapeHtml(risk) + ' Risk</span>' +
+                (isActive ? '<span class="text-[11px] font-medium text-cyan-300">Loaded</span>' : '') +
+              '</div>' +
+              '<div class="text-[11px] text-slate-400 font-mono tabular-nums mb-1.5">' +
+                escapeHtml(langLabel) + ' · ' + escapeHtml(issueLabel) + ' · ' + escapeHtml(entry.confidencePct) + '% conf' +
+                (timeText ? ' · ' + escapeHtml(timeText) : '') +
+              '</div>' +
+              '<div class="text-xs font-mono text-slate-200 history-truncate">' + escapeHtml(entry.codePreview) + '</div>' +
+              '<div class="text-[11px] text-slate-500 font-mono tabular-nums mt-1">' + escapeHtml(lineLabel) + '</div>' +
+            '</button>' +
+            '<button type="button" onclick="removeHistoryEntry(\'' + escapeHtml(entry.id) + '\')" title="Remove saved scan" aria-label="Remove saved scan" class="px-2.5 text-slate-500 hover:text-rose-300 hover:bg-slate-800/70 border-l border-slate-800/80 transition cursor-pointer shrink-0 flex items-center">&#x2715;</button>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    function addScanToHistory(code, result) {
+      if (!code || !result) return;
+      const meta = buildCodePreview(code);
+      const vulns = Array.isArray(result.vulnerabilities) ? result.vulnerabilities : [];
+      const confPct = typeof result.confidence_score === 'number'
+        ? Math.round(result.confidence_score * 100)
+        : 0;
+      const entryId = 'hist_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const entry = {
+        id: entryId,
+        timestamp: new Date().toISOString(),
+        language: result.language || 'Python',
+        riskLevel: result.risk_level || 'Low',
+        vulnCount: vulns.length,
+        confidencePct: confPct,
+        provider: result.provider || 'Rust Security Engine',
+        codePreview: meta.preview,
+        lineCount: meta.lineCount,
+        code: code,
+        result: result,
+      };
+
+      const existing = readScanHistory().filter(function(item) {
+        return item.code !== code || item.language !== entry.language;
+      });
+      const updated = [entry].concat(existing).slice(0, MAX_HISTORY_ITEMS);
+      writeScanHistory(updated);
+      activeHistoryEntryId = entryId;
+      renderHistoryList();
+    }
+
+    function openHistoryDrawer() {
+      renderHistoryList();
+      document.getElementById('history-backdrop')?.classList.add('is-open');
+      document.getElementById('history-drawer')?.classList.add('is-open');
+      const toggleBtn = document.getElementById('history-toggle-btn');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+      document.getElementById('history-close-btn')?.focus();
+    }
+
+    function closeHistoryDrawer() {
+      document.getElementById('history-backdrop')?.classList.remove('is-open');
+      document.getElementById('history-drawer')?.classList.remove('is-open');
+      const toggleBtn = document.getElementById('history-toggle-btn');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+    }
+
+    function restoreHistoryEntry(entryId) {
+      const entry = readScanHistory().find(function(item) {
+        return item.id === entryId;
+      });
+      if (!entry) return;
+
+      const textarea = document.getElementById('code-textarea');
+      if (textarea) {
+        textarea.value = entry.code;
+        syncEditorLineNumbers();
+      }
+
+      const langSlug = LANGUAGE_DISPLAY_TO_SLUG[entry.language] || 'auto';
+      const select = document.getElementById('language-select');
+      if (select) {
+        select.value = langSlug;
+      }
+      onLanguageChange(langSlug);
+
+      activeHistoryEntryId = entry.id;
+      renderHistoryList();
+      closeHistoryDrawer();
+
+      if (window.htmx) {
+        window.htmx.ajax('POST', '/htmx/restore', {
+          target: '#results-panel',
+          swap: 'innerHTML',
+          values: {
+            code: entry.code,
+            result_json: JSON.stringify(entry.result),
+          },
+        });
+      }
+    }
+
+    function removeHistoryEntry(entryId) {
+      const remaining = readScanHistory().filter(function(item) {
+        return item.id !== entryId;
+      });
+      if (activeHistoryEntryId === entryId) {
+        activeHistoryEntryId = null;
+      }
+      writeScanHistory(remaining);
+      renderHistoryList();
+    }
+
+    function clearScanHistory() {
+      try {
+        window.localStorage.removeItem(HISTORY_STORAGE_KEY);
+      } catch (_) {}
+      activeHistoryEntryId = null;
+      renderHistoryList();
+    }
+
+    document.body.addEventListener('htmx:afterSwap', function(event) {
+      const target = event.detail && event.detail.target;
+      if (!target) return;
+
+      if (target.id === 'results-panel') {
+        const root = document.getElementById('results-root');
+        if (root && root.getAttribute('data-record-history') === '1') {
+          const snapshotRaw = root.getAttribute('data-snapshot');
+          const textarea = document.getElementById('code-textarea');
+          if (snapshotRaw && textarea) {
+            try {
+              const parsed = JSON.parse(snapshotRaw);
+              addScanToHistory(textarea.value, parsed);
+            } catch (_) {}
+          }
+        }
+      } else if (target.id === 'editor-section') {
+        activeHistoryEntryId = null;
+        updateHistoryBadge();
+      }
+    });
+
+    document.addEventListener('keydown', function(event) {
+      if (event.key === 'Escape') {
+        closeHistoryDrawer();
+        closeUploadModal();
+      }
+    });
+
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('.export-menu') && !e.target.closest('button[onclick^="toggleExportMenu"]')) {
+        document.querySelectorAll('.export-menu').forEach(m => m.classList.add('hidden'));
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', function() {
+      updateHistoryBadge();
+    });
+  </script>
+</body>
+</html>

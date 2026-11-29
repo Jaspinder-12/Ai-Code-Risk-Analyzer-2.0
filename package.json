@@ -1,0 +1,13 @@
+{
+  "name": "ai-code-risk-analyzer",
+  "private": true,
+  "version": "0.2.0",
+  "scripts": {
+    "dev": "([ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; CARGO_TARGET_DIR=/tmp/cargo-target cargo run --release)",
+    "start": "if [ -x ./bin/ai_code_risk_analyzer ]; then exec ./bin/ai_code_risk_analyzer; else [ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; CARGO_TARGET_DIR=/tmp/cargo-target exec cargo run --release; fi",
+    "build": "([ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; CARGO_TARGET_DIR=/tmp/cargo-target cargo build --release && mkdir -p bin && cp /tmp/cargo-target/release/ai_code_risk_analyzer bin/ai_code_risk_analyzer && chmod +x bin/ai_code_risk_analyzer && chmod -R a+rwX /tmp/cargo-target && rm -rf target)",
+    "lint": "([ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; CARGO_TARGET_DIR=/tmp/cargo-target cargo check --all-targets)",
+    "test": "([ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; CARGO_TARGET_DIR=/tmp/cargo-target cargo test)",
+    "clean": "rm -rf target bin /tmp/cargo-target"
+  }
+}

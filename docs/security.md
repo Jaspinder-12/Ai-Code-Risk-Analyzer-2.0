@@ -1,0 +1,14 @@
+# Application Security Architecture & Threat Model (Rust)
+
+This document outlines the security architecture, threat model, and defense-in-depth safeguards implemented in the **AI Code Risk Analyzer (AICodeRisk)** Rust platform.
+
+---
+
+## 1. Security Architecture Principles
+
+1. **Zero Client-Side Secret Exposure**: `GEMINI_API_KEY` is loaded strictly on the server via `dotenvy` and `std::env::var`, never passed into Askama templates or browser responses.
+2. **Mandatory Redaction of Scanned Secrets**: Any secret detected inside analyzed code or manifests is masked (`src/secrets/mod.rs::redact_secrets_in_text`) before storing evidence, sending snippets to Gemini, rendering reports, or exporting CSV/JSON/HTML/ZIP artifacts.
+3. **Memory & XSS Safety**: Rust ownership prevents memory corruption; Tree-sitter parses untrusted code using bounded iterative traversal without executing target code; Askama auto-escapes all variables and `highlight_matches_html` escapes HTML before `<mark>` insertion.
+4. **Prompt-Injection Defense**: Analyzed code is redacted, wrapped in inert blocks, and sent with strict `systemInstruction` boundaries and `responseSchema` JSON validation.
+5. **Payload & Resource Limits**: Axum enforces `DefaultBodyLimit::max(10 * 1024 * 1024)` (10 MB), per-file input limits (2 MB), multi-file bundle cap (`30` files), bounded in-memory audit cache (`60` entries), a `4s` OSV.dev advisory timeout, and a `10s` Gemini timeout.
+6. **Pure-Rust TLS & Non-Root Container**: `reqwest` uses `rustls-tls`, and `Dockerfile` executes as unprivileged `appuser` with `no-new-privileges`.

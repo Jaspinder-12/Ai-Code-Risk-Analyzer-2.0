@@ -1,0 +1,48 @@
+# Developer Onboarding & Engineering Guide (Rust)
+
+This guide describes how to set up, develop, test, and contribute to the **AI Code Risk Analyzer (AICodeRisk)** full-stack Rust codebase.
+
+---
+
+## 1. Prerequisites & Environment Setup
+
+- **Rust Toolchain**: `1.80+` (`rustup`, `cargo`, `rustc`)
+- **Git**: Installed and configured
+- **Google Gemini API Key**: [Obtain from Google AI Studio](https://aistudio.google.com/app/apikey) (Optional for static-only mode)
+
+---
+
+## 2. Quick Start
+
+```bash
+git clone https://github.com/Jaspinder-12/AI-Code-Risk-Analyzer.git
+cd AI-Code-Risk-Analyzer
+cp .env.example .env
+# Set GEMINI_API_KEY="your-actual-api-key" in .env
+cargo test
+cargo run --release
+```
+
+Open `http://localhost:3000` in your browser.
+
+---
+
+## 3. Cargo Commands
+
+| Command | Purpose |
+|---|---|
+| `cargo run` | Compiles and starts the Axum web server on `0.0.0.0:3000`. |
+| `cargo run --release` | Builds and runs the optimized release binary. |
+| `cargo check --all-targets` | Fast typecheck and template verification without linking. |
+| `cargo test` | Runs all Rust unit tests (`static_scanner`, etc.). |
+| `cargo clippy --all-targets` | Runs Rust linter checks. |
+| `cargo fmt` | Formats code according to `rustfmt` standards. |
+
+---
+
+## 4. Architecture Boundaries
+
+- **Handlers & Templates (`src/main.rs`, `templates/`)**: Validate HTTP/HTMX parameters, manage bounded in-memory audit history (`RwLock<VecDeque<CachedAudit>>`), and render Askama templates.
+- **Static Engine (`src/static_scanner.rs`)**: Pure Rust deterministic regex scanner implementing Python Bandit rules (`B102`–`B608`).
+- **AI Engine (`src/analyzer.rs`)**: Invokes `gemini-4-hydrogen` over HTTPS (`reqwest` with `rustls-tls`) using server-side `GEMINI_API_KEY` and 10s timeout fallback.
+- **Exporters (`src/exporter.rs`, `src/bundle.rs`)**: Pure Rust HTML escaping, `<mark>` keyword highlighting, CSV/JSON/Executive-HTML/Audit-ZIP generation, and offline source ZIP creation.

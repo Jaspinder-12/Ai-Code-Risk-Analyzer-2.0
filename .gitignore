@@ -1,0 +1,37 @@
+# Rust Build Artifacts
+/target/
+/bin/
+**/*.rs.bk
+*.pdb
+
+# Environment and Secret Files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env*.local
+.env*
+!.env.example
+
+# Generated Distribution Bundles
+*.zip
+*.bundle
+*.patch
+
+# Logs and Debugging
+logs/
+*.log
+
+# IDE and Editor Directories
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Platform & Sandbox
+.aistudio/
+node_modules/
+dist/
+tmp/
+temp/

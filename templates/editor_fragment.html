@@ -1,0 +1,113 @@
+<form
+  id="editor-section"
+  hx-post="/htmx/analyze"
+  hx-target="#results-panel"
+  hx-swap="innerHTML"
+  hx-indicator="#scan-indicator"
+  class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col flex-1"
+>
+  <div class="bg-slate-950/60 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2">
+    <div class="flex items-center gap-2">
+      <span id="editor-filename" class="text-xs font-mono font-medium text-slate-200">{{ filename }}</span>
+      <span id="editor-stats" class="text-[11px] text-slate-400 font-mono tabular-nums">({{ lines_count }} lines)</span>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <input type="hidden" id="editor-file-path" name="file_path" value="{{ filename }}" />
+      <select
+        id="language-select"
+        name="language"
+        onchange="onLanguageChange(this.value)"
+        aria-label="Source language"
+        class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 focus:outline-none focus:border-cyan-500/60 transition cursor-pointer"
+      >
+        <option value="auto">Auto-detect</option>
+        <option value="python" {% if language == "python" %}selected{% endif %}>Python</option>
+        <option value="javascript" {% if language == "javascript" %}selected{% endif %}>JavaScript</option>
+        <option value="typescript" {% if language == "typescript" %}selected{% endif %}>TypeScript</option>
+        <option value="rust" {% if language == "rust" %}selected{% endif %}>Rust</option>
+        <option value="go" {% if language == "go" %}selected{% endif %}>Go</option>
+        <option value="java" {% if language == "java" %}selected{% endif %}>Java</option>
+        <option value="php" {% if language == "php" %}selected{% endif %}>PHP</option>
+        <option value="cpp" {% if language == "cpp" %}selected{% endif %}>C / C++</option>
+        <option value="csharp" {% if language == "csharp" %}selected{% endif %}>C#</option>
+        <option value="ruby" {% if language == "ruby" %}selected{% endif %}>Ruby</option>
+        <option value="bash" {% if language == "bash" %}selected{% endif %}>Shell / Bash</option>
+        <option value="sql" {% if language == "sql" %}selected{% endif %}>SQL</option>
+        <option value="dependencies" {% if language == "dependencies" %}selected{% endif %}>Dependency Manifest</option>
+        <option value="cicd" {% if language == "cicd" %}selected{% endif %}>CI/CD &amp; Config</option>
+      </select>
+      <button
+        type="button"
+        id="history-toggle-btn"
+        onclick="openHistoryDrawer()"
+        aria-controls="history-drawer"
+        aria-expanded="false"
+        class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
+        title="View recent security scan history"
+      >
+        <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+        </svg>
+        <span>History</span>
+        <span id="history-count-label" class="font-mono text-cyan-300 tabular-nums">(0)</span>
+      </button>
+      <input type="file" id="source-file-input" accept=".py,.pth,.js,.jsx,.ts,.tsx,.mjs,.cjs,.rs,.go,.java,.php,.c,.cpp,.cc,.h,.hpp,.cs,.rb,.kt,.swift,.sh,.sql,.txt,.toml,.lock,.json,.yml,.yaml,.tf,.env" class="hidden" onchange="loadUploadedSourceFile(this)" />
+      <button
+        type="button"
+        onclick="document.getElementById('source-file-input').click()"
+        class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+      >Upload File</button>
+      <button
+        type="button"
+        onclick="clearEditor()"
+        class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-rose-300 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+      >Clear</button>
+    </div>
+  </div>
+
+  <div class="relative flex-1 min-h-[400px] bg-slate-950 font-mono text-sm flex overflow-hidden">
+    <div id="line-numbers-gutter" class="select-none py-3 px-3 bg-slate-900/40 text-slate-600 text-right text-xs font-mono border-r border-slate-800/60 min-w-[44px] tabular-nums">
+      {% for line_num in line_numbers %}
+      <div class="leading-6" data-line="{{ line_num }}">{{ line_num }}</div>
+      {% endfor %}
+    </div>
+
+    <textarea
+      id="code-textarea"
+      name="code"
+      spellcheck="false"
+      oninput="syncEditorLineNumbers()"
+      onkeydown="if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); htmx.trigger('#editor-section', 'submit'); }"
+      placeholder="Paste source code (Python, JS/TS, Rust, Go, Java, PHP, C/C++) to inspect for security vulnerabilities..."
+      class="flex-1 bg-transparent text-slate-200 p-3 leading-6 font-mono text-xs md:text-sm resize-none focus:outline-none overflow-y-auto selection:bg-cyan-500/30"
+    >{{ code }}</textarea>
+  </div>
+
+  <div class="bg-slate-900 px-4 py-3 border-t border-slate-800 flex items-center justify-between flex-wrap gap-3">
+    <div class="text-xs text-slate-400">
+      Multi-Language Static Scanner · Gemini 4 Hydrogen
+    </div>
+
+    <button
+      type="submit"
+      class="flex items-center gap-2 px-5 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-sm transition cursor-pointer whitespace-nowrap shrink-0"
+    >
+      <span>Run Security Audit</span>
+    </button>
+  </div>
+</form>
+
+<!-- Out-of-band reset of results panel when loading a preset -->
+<div id="results-panel" hx-swap-oob="innerHTML" class="flex flex-col gap-4 flex-1">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-8 flex flex-col items-center justify-center text-center flex-1 min-h-[420px]">
+    <div class="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center mb-4 text-slate-500 border border-slate-700/60">
+      <svg class="w-8 h-8 text-cyan-400/80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5"/>
+      </svg>
+    </div>
+    <h3 class="text-base font-semibold text-slate-200">Preset Loaded: {{ preset_name }}</h3>
+    <p class="text-xs text-slate-400 max-w-xs mt-2">{{ preset_description }}</p>
+    <p class="text-xs text-cyan-400 font-semibold mt-3">Click Run Security Audit to inspect.</p>
+  </div>
+</div>
