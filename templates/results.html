@@ -72,6 +72,180 @@
     {% endif %}
   </div>
 
+  <!-- Code Line Risk Heatmap Component (2D Density Strip + Three.js 3D Topology) -->
+  <section
+    class="p-4 rounded-xl bg-slate-900 border border-slate-800"
+    data-heatmap-card
+    data-heatmap-theme="dark"
+    data-heatmap-payload="{{ heatmap_json }}"
+    aria-label="Code line vulnerability risk heatmap"
+  >
+    <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-800 flex-wrap">
+      <div>
+        <h3 class="text-xs font-semibold text-slate-200 tracking-wide">Code Line Risk Heatmap</h3>
+        <div class="text-[11px] text-slate-400 font-mono tabular-nums mt-0.5">
+          <span>{{ heatmap.total_code_lines }} {% if heatmap.total_code_lines == 1 %}line{% else %}lines{% endif %}</span>
+          <span aria-hidden="true" class="mx-1">·</span>
+          <span>{{ heatmap.affected_lines_count }} affected ({{ heatmap.density_pct }}%)</span>
+          {% if let Some(peak_line) = heatmap.hotspot_line %}
+          <span aria-hidden="true" class="mx-1">·</span>
+          <span class="text-rose-300 font-semibold">Peak: Line {{ peak_line }}</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 flex-wrap">
+        {% if let Some(peak_line) = heatmap.hotspot_line %}
+        <button
+          type="button"
+          onclick="jumpToEditorLine({{ peak_line }})"
+          class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 font-mono transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
+          title="Jump to highest-risk code line"
+        >Jump to Line {{ peak_line }}</button>
+        {% endif %}
+
+        <div class="flex items-center gap-1 p-0.5 rounded-lg bg-slate-950 border border-slate-800">
+          <button
+            type="button"
+            data-heatmap-tab="2d"
+            onclick="switchHeatmapView(this, '2d')"
+            class="px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800 text-white transition cursor-pointer whitespace-nowrap shrink-0"
+          >2D Map</button>
+          <button
+            type="button"
+            data-heatmap-tab="3d"
+            onclick="switchHeatmapView(this, '3d')"
+            class="px-2.5 py-1 rounded text-[11px] font-medium text-slate-400 hover:text-slate-200 transition cursor-pointer whitespace-nowrap shrink-0"
+          >3D Topology</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2D Interactive Line Density Heatmap -->
+    <div data-heatmap-view="2d" class="flex flex-col gap-2">
+      <div
+        class="heatmap-strip h-14 flex items-end gap-0.5 px-1 pt-1 pb-0.5 rounded-lg bg-slate-950/70 border border-slate-800/80"
+        role="list"
+        aria-label="Vulnerability concentration across code lines"
+      >
+        {% for b in heatmap.buckets %}
+        <button
+          type="button"
+          role="listitem"
+          onclick="jumpToEditorLine({{ b.focus_line }})"
+          onmouseenter="inspectHeatmapCell(this)"
+          onfocus="inspectHeatmapCell(this)"
+          data-line-label="{{ b.line_range_label }}"
+          data-focus-line="{{ b.focus_line }}"
+          data-count="{{ b.finding_count }}"
+          data-score="{{ b.risk_score }}"
+          data-severity="{{ b.dominant_severity }}"
+          data-types="{{ b.sample_types_label }}"
+          style="height: {{ b.bar_height_pct }}%"
+          title="{{ b.tooltip_text }}"
+          aria-label="{{ b.tooltip_text }}"
+          class="heatmap-cell flex-1 min-w-[3px] rounded-t border transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 {{ b.dark_cell_class }}"
+        ></button>
+        {% endfor %}
+      </div>
+
+      <!-- Line Span Axis Ruler -->
+      <div class="flex items-center justify-between text-[10px] font-mono text-slate-500 tabular-nums px-0.5">
+        <span>L1</span>
+        <span>L{{ heatmap.mid_line }}</span>
+        <span>L{{ heatmap.total_code_lines }}</span>
+      </div>
+
+      <!-- Inline Hover/Focus Line Concentration Readout -->
+      <div
+        data-heatmap-inspector
+        class="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 text-[11px] font-mono text-slate-300 flex-wrap tabular-nums"
+      >
+        {% if let Some(peak_line) = heatmap.hotspot_line %}
+        <span>Hotspot Line {{ peak_line }} · Risk Score {{ heatmap.hotspot_score }} · Hover bars or click to inspect line</span>
+        {% else %}
+        <span>All {{ heatmap.total_code_lines }} lines clean under active filters</span>
+        {% endif %}
+        {% if heatmap.file_level_count > 0 %}
+        <span class="text-slate-400">+{{ heatmap.file_level_count }} file-level</span>
+        {% endif %}
+      </div>
+
+      <!-- Discrete Thermal Legend (Color + Text) -->
+      <div class="flex items-center justify-between gap-2 flex-wrap text-[10px] text-slate-400 pt-1">
+        <div class="flex items-center gap-3 flex-wrap">
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-800/75 border border-slate-700/50 inline-block"></span>Clean</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/45 border border-emerald-400/60 inline-block"></span>Low</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500/65 border border-amber-400/80 inline-block"></span>Medium</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-orange-500/80 border border-orange-400/90 inline-block"></span>High</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500 border border-rose-300 inline-block"></span>Critical</span>
+        </div>
+        <span class="text-slate-500">Click bar to jump</span>
+      </div>
+    </div>
+
+    <!-- Three.js Interactive 3D Risk Topology Viewport -->
+    <div data-heatmap-view="3d" class="hidden heatmap-3d-shell relative rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
+      <div class="heatmap-3d-topbar flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-800 text-xs">
+        <span data-heatmap-3d-readout class="font-mono text-[11px] text-slate-200 truncate tabular-nums">
+          Drag to orbit · Scroll to zoom · Click bar to jump
+        </span>
+        <button
+          type="button"
+          data-heatmap-fs-btn
+          onclick="toggleHeatmap3DFullscreen(this)"
+          class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-[11px] font-medium transition cursor-pointer whitespace-nowrap shrink-0"
+        >Expand 3D</button>
+      </div>
+
+      <div class="relative heatmap-3d-stage">
+        <div data-heatmap-canvas-mount class="w-full h-full"></div>
+
+        <div data-heatmap-3d-fallback class="hidden absolute inset-0 flex items-center justify-center p-4 bg-slate-950 text-center">
+          <div>
+            <div class="text-xs font-semibold text-slate-200">3D WebGL View Unavailable</div>
+            <p class="text-[11px] text-slate-400 mt-1">Use the 2D Map tab to inspect vulnerability density by line.</p>
+          </div>
+        </div>
+
+        <!-- Compact Collapsible Bottom Control Dock (Solid/RGBA, Zero Backdrop-Blur Over WebGL) -->
+        <div class="heatmap-3d-dock-wrapper">
+          <button
+            type="button"
+            onclick="toggleHeatmap3DDock(this)"
+            class="heatmap-3d-dock-toggle text-[11px] font-medium px-2.5 py-0.5 rounded-t border border-b-0 border-slate-700 text-slate-200 cursor-pointer whitespace-nowrap"
+          >&#x25BE; Hide Controls</button>
+
+          <div class="heatmap-3d-dock flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-700 flex-wrap">
+            <div class="flex items-center gap-1 flex-wrap">
+              <button type="button" onclick="setHeatmap3DCamera('iso')" class="px-2 py-1 rounded text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer whitespace-nowrap shrink-0">Isometric</button>
+              <button type="button" onclick="setHeatmap3DCamera('top')" class="px-2 py-1 rounded text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer whitespace-nowrap shrink-0">Top-Down</button>
+              <button type="button" onclick="setHeatmap3DCamera('side')" class="px-2 py-1 rounded text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer whitespace-nowrap shrink-0">Side Profile</button>
+              {% if let Some(peak_line) = heatmap.hotspot_line %}
+              <button type="button" onclick="setHeatmap3DCamera('hotspot')" class="px-2 py-1 rounded text-[11px] font-medium bg-rose-950/60 hover:bg-slate-800 text-rose-300 border border-rose-500/40 cursor-pointer whitespace-nowrap shrink-0">Focus Line {{ peak_line }}</button>
+              {% endif %}
+            </div>
+            {% if let Some(peak_line) = heatmap.hotspot_line %}
+            <button
+              type="button"
+              onclick="jumpFrom3DToLine({{ peak_line }})"
+              class="px-2.5 py-1 rounded text-[11px] font-semibold bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer whitespace-nowrap shrink-0"
+            >Jump to Peak</button>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Security Risk Score Trendline Across Recent Sessions -->
+  <div
+    data-trendline-card
+    data-trendline-theme="dark"
+    data-current-risk-score="{{ current_risk_score }}"
+    data-current-risk-points="{{ session_risk_points }}"
+  ></div>
+
   <!-- Vulnerability Severity Distribution (Server-Rendered SVG Chart + Interactive Filters) -->
   {% if confidence_qualified_count == 0 %}
   <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-4">
@@ -100,7 +274,7 @@
       {% if selected_severity != "ALL" %}
       <button
         type="button"
-        hx-get="/htmx/filter?audit_id={{ audit_id }}&severity=ALL&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=cards"
+        hx-get="/htmx/filter?audit_id={{ audit_id }}&severity=ALL&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=cards"
         hx-target="#results-panel"
         hx-swap="innerHTML"
         class="text-[11px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
@@ -123,7 +297,7 @@
         {% for bar in chart_bars %}
         <g
           class="cursor-pointer transition-opacity"
-          hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ bar.toggle_target }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=cards"
+          hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ bar.toggle_target }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=cards"
           hx-target="#results-panel"
           hx-swap="innerHTML"
         >
@@ -166,7 +340,7 @@
         {% for bar in chart_bars %}
         <button
           type="button"
-          hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ bar.toggle_target }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=cards"
+          hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ bar.toggle_target }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=cards"
           hx-target="#results-panel"
           hx-swap="innerHTML"
           class="p-2.5 rounded-lg border text-left transition flex flex-col justify-between cursor-pointer {{ bar.card_class }}"
@@ -199,7 +373,7 @@
       <div class="flex items-center gap-1">
         <button
           type="button"
-          hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=cards"
+          hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=cards"
           hx-target="#results-panel"
           hx-swap="innerHTML"
           class="px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 {% if active_tab == "cards" %}bg-slate-800 text-white{% else %}text-slate-400 hover:text-slate-200{% endif %}"
@@ -208,7 +382,7 @@
         </button>
         <button
           type="button"
-          hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=json"
+          hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=json"
           hx-target="#results-panel"
           hx-swap="innerHTML"
           class="px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 {% if active_tab == "json" %}bg-slate-800 text-white{% else %}text-slate-400 hover:text-slate-200{% endif %}"
@@ -218,7 +392,7 @@
         {% if static_findings_count > 0 %}
         <button
           type="button"
-          hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=bandit"
+          hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=bandit"
           hx-target="#results-panel"
           hx-swap="innerHTML"
           class="px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 {% if active_tab == "bandit" %}bg-slate-800 text-white{% else %}text-slate-400 hover:text-slate-200{% endif %}"
@@ -271,9 +445,9 @@
             </div>
             {% endif %}
 
-            <div class="p-1" data-export-links data-base-query="audit_id={{ audit_id }}&severity={{ selected_severity }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}">
+            <div class="p-1" data-export-links data-base-query="audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}">
               <a
-                href="/api/export/pdf?audit_id={{ audit_id }}&severity={{ selected_severity }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&scope=filtered"
+                href="/api/export/pdf?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&scope=filtered"
                 target="_blank"
                 data-format="pdf"
                 class="w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs text-slate-200 hover:bg-slate-800 transition"
@@ -286,7 +460,7 @@
               </a>
 
               <a
-                href="/api/export/csv?audit_id={{ audit_id }}&severity={{ selected_severity }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&scope=filtered"
+                href="/api/export/csv?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&scope=filtered"
                 download
                 data-format="csv"
                 class="w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs text-slate-200 hover:bg-slate-800 transition"
@@ -299,7 +473,7 @@
               </a>
 
               <a
-                href="/api/export/zip?audit_id={{ audit_id }}&severity={{ selected_severity }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&scope=filtered"
+                href="/api/export/zip?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&scope=filtered"
                 download
                 data-format="zip"
                 class="w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs text-slate-200 hover:bg-slate-800 transition"
@@ -312,7 +486,7 @@
               </a>
 
               <a
-                href="/api/export/json?audit_id={{ audit_id }}&severity={{ selected_severity }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&scope=filtered"
+                href="/api/export/json?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&scope=filtered"
                 download
                 data-format="json"
                 class="w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs text-slate-200 hover:bg-slate-800 transition"
@@ -344,51 +518,52 @@
     {% if active_tab == "cards" %}
     <div class="p-4 overflow-y-auto max-h-[540px] flex flex-col gap-3">
       {% if total_vuln_count > 0 %}
-      <!-- Search, Severity Filter Dropdown & Confidence Filter Controls -->
+      <!-- Search, Severity Filter, CWE Category Filter & Confidence Controls -->
       <form
         id="triage-filter-form"
         hx-get="/htmx/filter"
         hx-target="#results-panel"
         hx-swap="innerHTML"
-        hx-trigger="input changed delay:180ms from:#search-input, change from:#severity-filter, change from:#confidence-slider"
+        hx-trigger="input changed delay:180ms from:#search-input, change from:#severity-filter, change from:#cwe-filter, change from:#confidence-slider"
         class="flex flex-col gap-2.5 pb-2 border-b border-slate-800/80"
       >
         <input type="hidden" name="audit_id" value="{{ audit_id }}"/>
         <input type="hidden" name="tab" value="cards"/>
 
-        <!-- Search Keyword Input + Severity Dropdown -->
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="relative flex items-center flex-1">
-            <svg class="w-4 h-4 text-slate-500 absolute left-3 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/>
-            </svg>
-            <input
-              id="search-input"
-              type="text"
-              name="q"
-              value="{{ search_query }}"
-              placeholder="Search vulnerabilities by keyword (e.g. sql, eval, subprocess, token)..."
-              class="w-full bg-slate-950/80 border border-slate-800 rounded-lg pl-9 pr-8 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/30 transition"
-            />
-            {% if !search_query.is_empty() %}
-            <button
-              type="button"
-              hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&min_confidence={{ min_confidence }}&q=&tab=cards"
-              hx-target="#results-panel"
-              hx-swap="innerHTML"
-              class="absolute right-2.5 p-0.5 rounded text-slate-400 hover:text-white transition cursor-pointer"
-              title="Clear search"
-            >✕</button>
-            {% endif %}
-          </div>
+        <!-- Search Keyword Input -->
+        <div class="relative flex items-center">
+          <svg class="w-4 h-4 text-slate-500 absolute left-3 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/>
+          </svg>
+          <input
+            id="search-input"
+            type="text"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="Search vulnerabilities by keyword (e.g. sql, eval, subprocess, token)..."
+            class="w-full bg-slate-950/80 border border-slate-800 rounded-lg pl-9 pr-8 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/30 transition"
+          />
+          {% if !search_query.is_empty() %}
+          <button
+            type="button"
+            hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q=&tab=cards"
+            hx-target="#results-panel"
+            hx-swap="innerHTML"
+            class="absolute right-2.5 p-0.5 rounded text-slate-400 hover:text-white transition cursor-pointer"
+            title="Clear search"
+          >✕</button>
+          {% endif %}
+        </div>
 
-          <div class="flex items-center gap-2 shrink-0">
+        <!-- Primary Severity Dropdown + Secondary CWE Category Dropdown -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5">
             <label for="severity-filter" class="text-[11px] font-medium text-slate-400 whitespace-nowrap">Severity:</label>
             <select
               id="severity-filter"
               name="severity"
               aria-label="Filter vulnerabilities by severity"
-              class="bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/30 transition cursor-pointer"
+              class="bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/30 transition cursor-pointer"
             >
               <option value="ALL" {% if selected_severity == "ALL" %}selected{% endif %}>All Severities</option>
               <option value="CRITICAL_HIGH" {% if selected_severity == "CRITICAL_HIGH" %}selected{% endif %}>Critical &amp; High Only</option>
@@ -398,7 +573,46 @@
               <option value="Low" {% if selected_severity == "Low" %}selected{% endif %}>Low Only</option>
             </select>
           </div>
+
+          <div class="flex items-center gap-1.5 flex-1">
+            <label for="cwe-filter" class="text-[11px] font-medium text-slate-400 whitespace-nowrap">CWE Category:</label>
+            <select
+              id="cwe-filter"
+              name="cwe"
+              aria-label="Filter vulnerabilities by CWE category ID"
+              class="w-full bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/30 transition cursor-pointer"
+            >
+              <option value="ALL" {% if selected_cwe == "ALL" %}selected{% endif %}>All CWE Categories ({{ confidence_qualified_count }})</option>
+              {% for cwe_opt in cwe_options %}
+              <option value="{{ cwe_opt.id }}" {% if cwe_opt.is_selected %}selected{% endif %}>{{ cwe_opt.id }} — {{ cwe_opt.short_name }} ({{ cwe_opt.count }})</option>
+              {% endfor %}
+            </select>
+          </div>
         </div>
+
+        {% if !cwe_options.is_empty() %}
+        <!-- Interactive CWE Category Group Chips -->
+        <div class="flex items-center gap-1.5 flex-wrap bg-slate-950/50 border border-slate-800/70 rounded-lg px-2.5 py-1.5">
+          <span class="text-[10px] font-medium text-slate-500 whitespace-nowrap">CWE Groups:</span>
+          <button
+            type="button"
+            hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe=ALL&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=cards"
+            hx-target="#results-panel"
+            hx-swap="innerHTML"
+            class="text-[10px] font-mono px-2 py-0.5 rounded transition cursor-pointer border whitespace-nowrap shrink-0 {% if selected_cwe == "ALL" %}bg-cyan-500/20 text-cyan-300 border-cyan-500/40 font-bold{% else %}bg-slate-900 text-slate-400 hover:text-slate-200 border-slate-800 hover:border-slate-700{% endif %}"
+          >All ({{ confidence_qualified_count }})</button>
+          {% for cwe_opt in cwe_options %}
+          <button
+            type="button"
+            hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ cwe_opt.toggle_target }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=cards"
+            hx-target="#results-panel"
+            hx-swap="innerHTML"
+            title="{{ cwe_opt.id }}: {{ cwe_opt.short_name }}"
+            class="text-[10px] font-mono px-2 py-0.5 rounded transition cursor-pointer border whitespace-nowrap shrink-0 {{ cwe_opt.chip_class }}"
+          >{{ cwe_opt.id }} ({{ cwe_opt.count }})</button>
+          {% endfor %}
+        </div>
+        {% endif %}
 
         <!-- AI Confidence Threshold Range Slider -->
         <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg p-2.5 flex flex-col gap-2">
@@ -436,7 +650,7 @@
               {% for cp in confidence_presets %}
               <button
                 type="button"
-                hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&min_confidence={{ cp.val }}&q={{ search_query_encoded }}&tab=cards"
+                hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ cp.val }}&q={{ search_query_encoded }}&tab=cards"
                 hx-target="#results-panel"
                 hx-swap="innerHTML"
                 class="text-[10px] font-mono px-2 py-0.5 rounded transition cursor-pointer border whitespace-nowrap shrink-0 {% if cp.is_active %}bg-cyan-500/20 text-cyan-300 border-cyan-500/40 font-bold{% else %}bg-slate-900 text-slate-400 hover:text-slate-200 border-slate-800 hover:border-slate-700{% endif %}"
@@ -453,6 +667,9 @@
             {% if selected_severity != "ALL" %}
             <span class="text-[11px] font-mono text-cyan-300">{{ selected_severity_label }} Severity</span>
             {% endif %}
+            {% if selected_cwe != "ALL" %}
+            <span class="text-[11px] font-mono text-cyan-300">{{ selected_cwe_label }}</span>
+            {% endif %}
             {% if min_confidence > 0 %}
             <span class="text-[11px] font-mono text-cyan-300">Confidence &ge; {{ min_confidence }}%</span>
             {% endif %}
@@ -463,7 +680,7 @@
           </div>
           <button
             type="button"
-            hx-get="/htmx/filter?audit_id={{ audit_id }}&severity=ALL&min_confidence=0&q=&tab=cards"
+            hx-get="/htmx/filter?audit_id={{ audit_id }}&severity=ALL&cwe=ALL&min_confidence=0&q=&tab=cards"
             hx-target="#results-panel"
             hx-swap="innerHTML"
             class="text-[11px] text-slate-400 hover:text-white transition cursor-pointer underline"
@@ -483,10 +700,10 @@
       {% else if filtered_vuln_count == 0 %}
       <div class="text-center py-8 px-4 bg-slate-950/40 rounded-xl border border-slate-800/60">
         <div class="text-xs font-semibold text-slate-300 mb-1">No Vulnerabilities Match Your Criteria</div>
-        <p class="text-[11px] text-slate-500 mb-3 max-w-xs mx-auto">Adjust your search keyword, severity tier, or confidence threshold.</p>
+        <p class="text-[11px] text-slate-500 mb-3 max-w-xs mx-auto">Adjust your search keyword, severity tier, CWE category, or confidence threshold.</p>
         <button
           type="button"
-          hx-get="/htmx/filter?audit_id={{ audit_id }}&severity=ALL&min_confidence=0&q=&tab=cards"
+          hx-get="/htmx/filter?audit_id={{ audit_id }}&severity=ALL&cwe=ALL&min_confidence=0&q=&tab=cards"
           hx-target="#results-panel"
           hx-swap="innerHTML"
           class="text-xs px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 transition cursor-pointer"
@@ -586,25 +803,28 @@
 </div>
 {% else %}
 <!-- Empty Initial State -->
-<div class="bg-slate-900 border border-slate-800 rounded-xl p-8 flex flex-col items-center justify-center text-center flex-1 min-h-[420px]">
-  <div class="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center mb-4 text-slate-500 border border-slate-700/60">
-    <svg class="w-8 h-8 text-cyan-400/80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5"/>
-    </svg>
-  </div>
-  <h3 class="text-base font-semibold text-slate-200">No Security Scan Performed Yet</h3>
-  <p class="text-xs text-slate-400 max-w-xs mt-2">
-    Select a vulnerable template or paste source code, then click <span class="text-cyan-400 font-semibold">Run Security Audit</span>.
-  </p>
-  <div class="mt-6 grid grid-cols-2 gap-2 text-left w-full max-w-xs">
-    <div class="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs">
-      <div class="font-medium text-slate-300">Static Rules</div>
-      <div class="text-[11px] text-slate-500 mt-0.5">Python, JS/TS, Rust, Go, Java, PHP, C/C++</div>
+<div class="flex flex-col gap-4 flex-1">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-8 flex flex-col items-center justify-center text-center flex-1 min-h-[320px]">
+    <div class="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center mb-4 text-slate-500 border border-slate-700/60">
+      <svg class="w-8 h-8 text-cyan-400/80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5"/>
+      </svg>
     </div>
-    <div class="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs">
-      <div class="font-medium text-slate-300">AI Explanations</div>
-      <div class="text-[11px] text-slate-500 mt-0.5">Gemini 4 Hydrogen</div>
+    <h3 class="text-base font-semibold text-slate-200">No Security Scan Performed Yet</h3>
+    <p class="text-xs text-slate-400 max-w-xs mt-2">
+      Select a vulnerable template or paste source code, then click <span class="text-cyan-400 font-semibold">Run Security Audit</span>.
+    </p>
+    <div class="mt-6 grid grid-cols-2 gap-2 text-left w-full max-w-xs">
+      <div class="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs">
+        <div class="font-medium text-slate-300">Static Rules</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Python, JS/TS, Rust, Go, Java, PHP, C/C++</div>
+      </div>
+      <div class="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs">
+        <div class="font-medium text-slate-300">AI Explanations</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Gemini 4 Hydrogen</div>
+      </div>
     </div>
   </div>
+  <div data-trendline-empty-slot data-trendline-theme="dark" class="hidden"></div>
 </div>
 {% endif %}

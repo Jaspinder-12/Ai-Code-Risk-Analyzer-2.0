@@ -3,11 +3,19 @@
   "private": true,
   "version": "0.2.0",
   "scripts": {
-    "dev": "([ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; CARGO_TARGET_DIR=/tmp/cargo-target cargo run --release)",
-    "start": "if [ -x ./bin/ai_code_risk_analyzer ]; then exec ./bin/ai_code_risk_analyzer; else [ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; CARGO_TARGET_DIR=/tmp/cargo-target exec cargo run --release; fi",
-    "build": "([ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; CARGO_TARGET_DIR=/tmp/cargo-target cargo build --release && mkdir -p bin && cp /tmp/cargo-target/release/ai_code_risk_analyzer bin/ai_code_risk_analyzer && chmod +x bin/ai_code_risk_analyzer && chmod -R a+rwX /tmp/cargo-target && rm -rf target)",
-    "lint": "([ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; CARGO_TARGET_DIR=/tmp/cargo-target cargo check --all-targets)",
-    "test": "([ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; CARGO_TARGET_DIR=/tmp/cargo-target cargo test)",
+    "dev": "bash -c 'set -e; export PATH=\"/opt/rust/cargo/bin:$PATH\"; [ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; export CARGO_TARGET_DIR=/tmp/cargo-target; [ -f ./bin/ai_code_risk_analyzer ] && chmod +x ./bin/ai_code_risk_analyzer 2>/dev/null || true; if [ -x ./bin/ai_code_risk_analyzer ] && { ! command -v cargo >/dev/null 2>&1 || [ -z \"$(find src templates static Cargo.toml firebase-applet-config.json -newer ./bin/ai_code_risk_analyzer 2>/dev/null)\" ]; }; then exec ./bin/ai_code_risk_analyzer; else cargo build --release && mkdir -p bin && cp /tmp/cargo-target/release/ai_code_risk_analyzer bin/ai_code_risk_analyzer.tmp && chmod +x bin/ai_code_risk_analyzer.tmp && mv -f bin/ai_code_risk_analyzer.tmp bin/ai_code_risk_analyzer && (chmod -R a+rwX /tmp/cargo-target 2>/dev/null || true) && exec ./bin/ai_code_risk_analyzer; fi'",
+    "start": "bash -c 'set -e; export PATH=\"/opt/rust/cargo/bin:$PATH\"; if [ -f ./bin/ai_code_risk_analyzer ]; then chmod +x ./bin/ai_code_risk_analyzer 2>/dev/null || true; exec ./bin/ai_code_risk_analyzer; else [ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; CARGO_TARGET_DIR=/tmp/cargo-target exec cargo run --release; fi'",
+    "build": "bash -c 'set -e; export PATH=\"/opt/rust/cargo/bin:$PATH\"; [ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; export CARGO_TARGET_DIR=/tmp/cargo-target; if command -v cargo >/dev/null 2>&1; then cargo build --release && mkdir -p bin && cp /tmp/cargo-target/release/ai_code_risk_analyzer bin/ai_code_risk_analyzer.tmp && chmod +x bin/ai_code_risk_analyzer.tmp && mv -f bin/ai_code_risk_analyzer.tmp bin/ai_code_risk_analyzer && (chmod -R a+rwX /tmp/cargo-target 2>/dev/null || true); elif [ -f ./bin/ai_code_risk_analyzer ]; then chmod +x ./bin/ai_code_risk_analyzer 2>/dev/null || true; else echo \"cargo not found and ./bin/ai_code_risk_analyzer missing\" >&2; exit 1; fi; rm -rf target'",
+    "lint": "bash -c 'export PATH=\"/opt/rust/cargo/bin:$PATH\"; [ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; CARGO_TARGET_DIR=/tmp/cargo-target cargo check --all-targets'",
+    "test": "bash -c 'export PATH=\"/opt/rust/cargo/bin:$PATH\"; [ -d /opt/rust/rustup ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo; CARGO_TARGET_DIR=/tmp/cargo-target cargo test'",
     "clean": "rm -rf target bin /tmp/cargo-target"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.16.0"
+  },
+  "dependencies": {
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0"
   }
 }

@@ -62,8 +62,8 @@ Browser (HTMX + Tailwind + Line-Numbered Editor + Local History Drawer)
 ### Run Locally
 ```bash
 # 1. Clone the repository
-git clone https://github.com/Jaspinder-12/AI-Code-Risk-Analyzer.git
-cd AI-Code-Risk-Analyzer
+git clone https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0.git
+cd Ai-Code-Risk-Analyzer-2.0
 
 # 2. Configure environment variables
 cp .env.example .env

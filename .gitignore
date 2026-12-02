@@ -1,6 +1,5 @@
 # Rust Build Artifacts
 /target/
-/bin/
 **/*.rs.bk
 *.pdb
 

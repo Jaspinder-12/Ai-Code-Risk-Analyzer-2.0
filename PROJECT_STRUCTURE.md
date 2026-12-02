@@ -3,7 +3,7 @@
 ## 1. Directory Tree
 
 ```text
-AI-Code-Risk-Analyzer/
+Ai-Code-Risk-Analyzer-2.0/
 ├── .editorconfig                    # Universal IDE formatting configuration
 ├── .env.example                     # Environment variable template (PORT, GEMINI_API_KEY, RUST_LOG)
 ├── .gitignore                       # Ignores target/, .env*, *.zip, *.bundle, *.patch
@@ -36,7 +36,7 @@ AI-Code-Risk-Analyzer/
 │   ├── index.html                   # Main Workbench & Classic View shell + Upload Guide modal
 │   ├── results.html                 # SVG severity chart, search, confidence slider, cards & exports
 │   ├── editor_fragment.html         # HTMX preset editor swap with out-of-band results reset
-│   └── classic_results.html         # Classic minimal JSON & export result partial
+│   └── classic_results.html         # Classic Light Audit Sheet findings, filters, Raw JSON & export partial
 │
 └── src/                             # Full-stack Rust source code (AICodeRisk V2)
     ├── main.rs                      # Axum HTTP server, /api/analyze*, /api/capabilities, HTMX & exports

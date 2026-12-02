@@ -49,13 +49,26 @@ const INCLUDE_FILES: &[&str] = &[
     "src/exporter.rs",
     "src/bundle.rs",
     "src/regression_tests.rs",
+    "src/frontend/risk_heatmap_3d.ts",
+    "src/frontend/risk_trendline.ts",
     "templates/index.html",
     "templates/results.html",
     "templates/editor_fragment.html",
     "templates/classic_results.html",
     "static/htmx.min.js",
+    "static/firebase-client.js",
+    "static/risk-heatmap-3d.js",
+    "static/risk-trendline.js",
+    "static/logo.png",
+    "static/favicon-32.png",
+    "static/apple-touch-icon.png",
+    "favicon.ico",
+    "public/favicon.ico",
     "static/app.css",
     "static/input.css",
+    "firebase-blueprint.json",
+    "firestore.rules",
+    "eslint.config.mjs",
     "ai-code-risk-analyzer.bundle",
     "ai-code-risk-analyzer.patch",
 ];
@@ -74,15 +87,15 @@ Open http://localhost:3000 in your browser.
 
 ## Method 1: Manual Upload to GitHub via Browser
 1. Extract this `.zip` archive to your computer.
-2. Open https://github.com/Jaspinder-12/AI-Code-Risk-Analyzer
+2. Open https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0
 3. Click **Add file** -> **Upload files**.
 4. Drag and drop all extracted files and folders and commit to `main`.
 
 ## Method 2: Push via Local Git Terminal
 ```bash
-cd AI-Code-Risk-Analyzer
+cd Ai-Code-Risk-Analyzer-2.0
 git init
-git remote add origin https://github.com/Jaspinder-12/AI-Code-Risk-Analyzer.git
+git remote add origin https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0.git
 git checkout -b main
 git add .
 git commit -m "feat: full-stack Rust conversion with Axum and Askama/HTMX"
@@ -102,14 +115,14 @@ pub fn generate_project_zip_buffer() -> Result<Vec<u8>, String> {
             if path.exists() {
                 let bytes =
                     fs::read(path).map_err(|e| format!("Failed reading {}: {}", rel_path, e))?;
-                let zip_path = format!("AI-Code-Risk-Analyzer/{}", rel_path);
+                let zip_path = format!("Ai-Code-Risk-Analyzer-2.0/{}", rel_path);
                 zip.start_file(zip_path, options)
                     .map_err(|e| e.to_string())?;
                 zip.write_all(&bytes).map_err(|e| e.to_string())?;
             }
         }
 
-        zip.start_file("AI-Code-Risk-Analyzer/HOW_TO_UPLOAD.md", options)
+        zip.start_file("Ai-Code-Risk-Analyzer-2.0/HOW_TO_UPLOAD.md", options)
             .map_err(|e| e.to_string())?;
         zip.write_all(HOW_TO_UPLOAD_MD.as_bytes())
             .map_err(|e| e.to_string())?;

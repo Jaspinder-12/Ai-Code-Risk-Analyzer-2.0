@@ -5,23 +5,40 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Code Risk Analyzer</title>
   <meta name="description" content="Full-stack Rust AI-powered security risk analyzer for Python, JavaScript/TypeScript, Rust, Go, Java, PHP, and C/C++. Detects SQL injection, XSS, command injection, unsafe memory/eval, path traversal, and hardcoded secrets with remediation guidance." />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="256x256" href="/static/logo.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/app.css" />
   <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/risk-heatmap-3d.js" defer></script>
+  <script src="/static/risk-trendline.js" defer></script>
+  <script type="module" src="/static/firebase-client.js"></script>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans antialiased">
   <!-- Top Bar (Three-Zone Contract) -->
   <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30 px-4 lg:px-8 py-3 flex items-center justify-between gap-8">
-    <!-- Zone 1: Brand Wordmark -->
-    <a href="/" class="text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 flex items-center gap-2.5">
-      <span class="w-8 h-8 rounded-lg bg-cyan-600/20 border border-cyan-500/30 flex items-center justify-center">
-        <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0-10.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.75c0 5.592 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.57-.598-3.75h-.152c-3.196 0-6.1-1.25-8.25-3.286Zm0 13.036h.008v.008H12v-.008Z"/>
+    <!-- Zone 1: Borderless Integrated Brand Lockup -->
+    <a href="/" class="brand-lockup text-lg whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded-lg">
+      <img
+        src="/static/logo.png"
+        alt="AICodeRisk security emblem"
+        width="32"
+        height="32"
+        referrerpolicy="no-referrer"
+        class="brand-emblem"
+        onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';"
+      />
+      <span style="display:none" class="w-8 h-8 items-center justify-center shrink-0" aria-hidden="true">
+        <svg class="w-7 h-7 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3 4.5 6.5v5.25c0 5.1 3.2 9.75 7.5 11.25 4.3-1.5 7.5-6.15 7.5-11.25V6.5L12 3Z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="m9.5 11-1.75 1.5L9.5 14m5-3 1.75 1.5L14.5 14m-2-3.5-1 4"/>
         </svg>
       </span>
-      <span>AICodeRisk</span>
+      <span class="brand-wordmark">AICodeRisk</span>
     </a>
 
     <!-- Zone 2: Concise Navigation Links -->
@@ -29,11 +46,21 @@
       <a href="/?mode=modern" class="hover:text-white transition-colors whitespace-nowrap shrink-0 {% if mode == "modern" %}text-cyan-400 font-semibold{% endif %}">Workbench</a>
       <a href="/?mode=classic" class="hover:text-white transition-colors whitespace-nowrap shrink-0 {% if mode == "classic" %}text-cyan-400 font-semibold{% endif %}">Classic View</a>
       <button type="button" onclick="openUploadModal()" class="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer">Upload Guide</button>
-      <a href="https://github.com/Jaspinder-12/AI-Code-Risk-Analyzer" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors whitespace-nowrap shrink-0">GitHub Repo</a>
+      <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors whitespace-nowrap shrink-0">GitHub Repo</a>
     </nav>
 
-    <!-- Zone 3: Single Primary Action -->
-    <div class="flex items-center gap-3 shrink-0">
+    <!-- Zone 3: Account Sync & Primary Action -->
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div id="firebase-auth-controls" class="flex items-center gap-2">
+        <button
+          type="button"
+          id="google-signin-btn"
+          onclick="window.firebaseSignInWithGoogle && window.firebaseSignInWithGoogle()"
+          class="px-3 py-2 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5"
+        >
+          <span>Sign in with Google</span>
+        </button>
+      </div>
       <a
         href="/api/download-project-zip"
         download="ai-code-risk-analyzer.zip"
@@ -42,55 +69,152 @@
     </div>
   </header>
 
+  <!-- Inline Non-Blocking Workbench Notice Banner -->
+  <div id="workbench-notice-banner" class="hidden bg-amber-950/60 border-b border-amber-500/40 px-4 lg:px-8 py-2 text-xs text-amber-200 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-2 flex-wrap">
+      <span id="workbench-notice-text"></span>
+      <a id="workbench-notice-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-cyan-300 underline font-medium"></a>
+    </div>
+    <button type="button" onclick="document.getElementById('workbench-notice-banner').classList.add('hidden')" class="text-amber-300 hover:text-white px-2 py-0.5 rounded cursor-pointer">&#x2715;</button>
+  </div>
+
   {% if mode == "classic" %}
-  <!-- Classic HTML View -->
-  <main class="flex-1 max-w-4xl w-full mx-auto p-6 md:p-12">
-    <div class="bg-white text-slate-900 rounded-xl p-8 shadow-2xl border border-slate-200">
-      <div class="border-b border-slate-200 pb-4 mb-6">
-        <h2 class="text-2xl font-bold text-slate-900">AICodeRisk: Security Analyzer</h2>
-        <p class="text-slate-600 text-sm mt-1">Input source code below for multi-language Rust + Gemini security analysis:</p>
+  <!-- Classic Light Audit Sheet View -->
+  <main class="flex-1 max-w-5xl w-full mx-auto p-4 md:p-8">
+    <div class="bg-white text-slate-900 rounded-xl p-6 md:p-8 shadow-sm border border-slate-200 flex flex-col gap-6">
+      <div class="border-b border-slate-200 pb-4 flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-900 tracking-tight">AICodeRisk: Security Audit Sheet</h2>
+          <p class="text-slate-600 text-sm mt-1">Submit source code for multi-language Rust AST, taint-flow, and AI vulnerability inspection.</p>
+        </div>
+
+        <button
+          type="button"
+          id="history-toggle-btn"
+          onclick="openHistoryDrawer()"
+          aria-controls="history-drawer"
+          aria-expanded="false"
+          class="text-xs px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 font-medium"
+          title="View saved local and cloud scan history"
+        >
+          <svg class="w-4 h-4 text-cyan-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+          </svg>
+          <span>History</span>
+          <span id="history-count-label" class="font-mono text-cyan-800 tabular-nums">(0)</span>
+        </button>
       </div>
 
-      <form hx-post="/htmx/classic-analyze" hx-target="#classic-results" hx-swap="innerHTML" hx-indicator="#classic-spinner">
+      <form
+        id="classic-editor-form"
+        hx-post="/htmx/classic-analyze"
+        hx-target="#classic-results"
+        hx-swap="innerHTML"
+        hx-indicator="#classic-spinner"
+        class="flex flex-col gap-3"
+      >
+        <!-- Productivity Input Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-lg border border-slate-200">
+          <div class="flex flex-wrap items-center gap-2 flex-1">
+            <div class="flex items-center gap-1.5">
+              <label for="classic-preset-select" class="text-xs font-medium text-slate-600 whitespace-nowrap">Sample:</label>
+              <select
+                id="classic-preset-select"
+                onchange="if (this.value) loadClassicPreset(this.value)"
+                aria-label="Load vulnerability test sample"
+                class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-cyan-500 cursor-pointer"
+              >
+                <option value="">Choose sample...</option>
+                {% for preset in presets %}
+                <option value="{{ preset.id }}" {% if loop.first %}selected{% endif %}>{{ preset.name }} · {{ preset.language_badge() }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <label for="language-select" class="text-xs font-medium text-slate-600 whitespace-nowrap">Language:</label>
+              <select
+                id="language-select"
+                name="language"
+                onchange="onLanguageChange(this.value)"
+                aria-label="Source language"
+                class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-cyan-500 cursor-pointer"
+              >
+                <option value="auto">Auto-detect</option>
+                <option value="python" {% if initial_language == "python" %}selected{% endif %}>Python</option>
+                <option value="javascript" {% if initial_language == "javascript" %}selected{% endif %}>JavaScript</option>
+                <option value="typescript" {% if initial_language == "typescript" %}selected{% endif %}>TypeScript</option>
+                <option value="rust" {% if initial_language == "rust" %}selected{% endif %}>Rust</option>
+                <option value="go" {% if initial_language == "go" %}selected{% endif %}>Go</option>
+                <option value="java" {% if initial_language == "java" %}selected{% endif %}>Java</option>
+                <option value="php" {% if initial_language == "php" %}selected{% endif %}>PHP</option>
+                <option value="cpp" {% if initial_language == "cpp" %}selected{% endif %}>C / C++</option>
+                <option value="csharp" {% if initial_language == "csharp" %}selected{% endif %}>C#</option>
+                <option value="ruby" {% if initial_language == "ruby" %}selected{% endif %}>Ruby</option>
+                <option value="bash" {% if initial_language == "bash" %}selected{% endif %}>Shell / Bash</option>
+                <option value="sql" {% if initial_language == "sql" %}selected{% endif %}>SQL</option>
+                <option value="dependencies" {% if initial_language == "dependencies" %}selected{% endif %}>Dependency Manifest</option>
+                <option value="cicd" {% if initial_language == "cicd" %}selected{% endif %}>CI/CD &amp; Infra Config</option>
+              </select>
+            </div>
+
+            <div class="flex items-center gap-1.5 flex-1 min-w-[200px]">
+              <label for="editor-file-path" class="text-xs font-medium text-slate-600 whitespace-nowrap">File:</label>
+              <input
+                id="editor-file-path"
+                type="text"
+                name="file_path"
+                value="{{ initial_filename }}"
+                placeholder="e.g. app.py or .github/workflows/ci.yml"
+                class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <input type="file" id="source-file-input" accept=".py,.pth,.js,.jsx,.ts,.tsx,.mjs,.cjs,.rs,.go,.java,.php,.c,.cpp,.cc,.h,.hpp,.cs,.rb,.kt,.swift,.sh,.sql,.txt,.toml,.lock,.json,.yml,.yaml,.tf,.env" class="hidden" onchange="loadUploadedSourceFile(this)" />
+            <button
+              type="button"
+              onclick="document.getElementById('source-file-input').click()"
+              class="text-xs px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-medium transition cursor-pointer whitespace-nowrap shrink-0"
+            >Upload File</button>
+            <button
+              type="button"
+              onclick="clearEditor()"
+              class="text-xs px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-300 font-medium transition cursor-pointer whitespace-nowrap shrink-0"
+            >Clear</button>
+          </div>
+        </div>
+
         <textarea
+          id="code-textarea"
           name="code"
-          rows="14"
-          placeholder="Paste Python, JavaScript/TypeScript, Rust, Go, Java, PHP, or C/C++ code here..."
-          class="w-full font-mono text-sm p-4 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 mb-4"
+          rows="13"
+          spellcheck="false"
+          oninput="syncEditorLineNumbers()"
+          onkeydown="if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); htmx.trigger('#classic-editor-form', 'submit'); }"
+          placeholder="Paste Python, JavaScript/TypeScript, Rust, Go, Java, PHP, CI/CD, or manifest code here..."
+          class="w-full font-mono text-xs md:text-sm p-4 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500 leading-6"
         >{{ initial_code }}</textarea>
 
-        <div class="flex items-center gap-4 mb-6 flex-wrap">
-          <select
-            name="language"
-            aria-label="Source language"
-            class="px-3 py-2.5 bg-slate-50 border border-slate-300 rounded text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-cyan-500"
-          >
-            <option value="auto">Auto-detect</option>
-            <option value="python" selected>Python</option>
-            <option value="javascript">JavaScript</option>
-            <option value="typescript">TypeScript</option>
-            <option value="rust">Rust</option>
-            <option value="go">Go</option>
-            <option value="java">Java</option>
-            <option value="php">PHP</option>
-            <option value="cpp">C / C++</option>
-            <option value="csharp">C#</option>
-            <option value="ruby">Ruby</option>
-            <option value="bash">Shell / Bash</option>
-            <option value="sql">SQL</option>
-            <option value="dependencies">Dependency Manifest</option>
-            <option value="cicd">CI/CD &amp; Infra Config</option>
-          </select>
-          <button type="submit" class="px-6 py-2.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded font-medium shadow transition cursor-pointer">
-            Analyze Code
-          </button>
-          <span id="classic-spinner" class="htmx-indicator text-slate-500 italic text-sm">Analyzing... Please wait.</span>
+        <div class="flex items-center justify-between gap-4 flex-wrap">
+          <div class="flex items-center gap-3 flex-wrap">
+            <button type="submit" class="px-5 py-2 bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg text-sm font-semibold shadow-sm transition cursor-pointer whitespace-nowrap shrink-0">
+              Analyze Code
+            </button>
+            <span id="classic-spinner" class="htmx-indicator text-slate-600 italic text-xs">Analyzing source code... Please wait.</span>
+          </div>
+
+          <span id="editor-stats" class="text-xs text-slate-500 font-mono tabular-nums">({{ initial_lines.len() }} lines)</span>
         </div>
       </form>
 
-      <div id="classic-results" class="mt-6">
-        <h3 class="font-semibold text-slate-800 text-base mb-2">Results:</h3>
-        <pre class="bg-slate-100 p-4 rounded-lg font-mono text-xs overflow-x-auto border border-slate-300 text-slate-500">Analysis results will appear here...</pre>
+      <div id="classic-results" class="pt-2 border-t border-slate-200 flex flex-col gap-4">
+        <div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center">
+          <div class="text-sm font-semibold text-slate-800">Audit Sheet Ready</div>
+          <p class="text-xs text-slate-600 mt-1">Select a test sample, upload a file, or paste source code above and click <strong>Analyze Code</strong>.</p>
+        </div>
+        <div data-trendline-empty-slot data-trendline-theme="light" class="hidden"></div>
       </div>
     </div>
   </main>
@@ -237,8 +361,9 @@
       </div>
     </div>
   </main>
+  {% endif %}
 
-  <!-- Slide-Over Local Scan History Drawer -->
+  <!-- Slide-Over Local & Cloud Scan History Drawer (Shared Across Workbench & Classic View) -->
   <div id="history-backdrop" class="history-backdrop" onclick="closeHistoryDrawer()" aria-hidden="true"></div>
   <aside
     id="history-drawer"
@@ -250,7 +375,7 @@
     <div class="px-5 py-4 border-b border-slate-800 bg-slate-950/70 flex items-center justify-between gap-3">
       <div>
         <h2 id="history-drawer-title" class="text-sm font-semibold text-white">Recent Scans</h2>
-        <div id="history-drawer-meta" class="text-xs text-slate-400 font-mono tabular-nums mt-0.5">0 of 5 saved locally</div>
+        <div id="history-drawer-meta" class="text-xs text-slate-400 font-mono tabular-nums mt-0.5">0 saved locally</div>
       </div>
 
       <div class="flex items-center gap-2">
@@ -272,15 +397,14 @@
 
     <div id="history-list" class="flex-1 overflow-y-auto p-4 flex flex-col gap-2.5"></div>
   </aside>
-  {% endif %}
 
   <!-- Quiet Footer -->
   <footer class="border-t border-slate-800/80 bg-slate-900/60 py-3 px-6 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
     <div>
       <span>AICodeRisk</span>
       <span class="mx-1.5">·</span>
-      <a href="https://github.com/Jaspinder-12/AI-Code-Risk-Analyzer" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline">
-        Jaspinder-12/AI-Code-Risk-Analyzer
+      <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline">
+        Jaspinder-12/Ai-Code-Risk-Analyzer-2.0
       </a>
     </div>
     <div class="flex items-center gap-3 font-mono text-[11px]">
@@ -308,7 +432,7 @@
 
         <ol class="space-y-2.5 list-decimal list-inside">
           <li>Download <a href="/api/download-project-zip" download="ai-code-risk-analyzer.zip" class="text-cyan-400 underline font-semibold">ai-code-risk-analyzer.zip</a> and extract it locally.</li>
-          <li>Open <a href="https://github.com/Jaspinder-12/AI-Code-Risk-Analyzer" target="_blank" rel="noopener noreferrer" class="text-cyan-400 underline font-mono">github.com/Jaspinder-12/AI-Code-Risk-Analyzer</a>.</li>
+          <li>Open <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0" target="_blank" rel="noopener noreferrer" class="text-cyan-400 underline font-mono">github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0</a>.</li>
           <li>Click <strong>Add file &rarr; Upload files</strong> (or run <code class="px-1 py-0.5 bg-slate-800 rounded text-cyan-300">cargo run --release</code> locally).</li>
         </ol>
 
@@ -334,15 +458,40 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
       const textarea = document.getElementById('code-textarea');
       const gutter = document.getElementById('line-numbers-gutter');
       const stats = document.getElementById('editor-stats');
-      if (!textarea || !gutter) return;
+      if (!textarea) return;
       const lines = textarea.value.split('\n');
       if (stats) stats.textContent = '(' + lines.length + ' lines, ' + textarea.value.length + ' chars)';
+      if (!gutter) return;
       let html = '';
       for (let i = 1; i <= lines.length; i++) {
         const cls = highlightLine === i ? 'leading-6 text-cyan-300 font-bold' : 'leading-6 text-slate-600';
         html += '<div class="' + cls + '" data-line="' + i + '">' + i + '</div>';
       }
       gutter.innerHTML = html;
+    }
+
+    function loadClassicPreset(presetId) {
+      if (!presetId) return;
+      fetch('/api/preset/' + encodeURIComponent(presetId))
+        .then(function(resp) {
+          if (!resp.ok) throw new Error('Failed to load sample');
+          return resp.json();
+        })
+        .then(function(data) {
+          const textarea = document.getElementById('code-textarea');
+          if (textarea && typeof data.code === 'string') {
+            textarea.value = data.code;
+            syncEditorLineNumbers();
+          }
+          const select = document.getElementById('language-select');
+          if (select && data.language) {
+            select.value = data.language;
+          }
+          onLanguageChange(data.language || 'python', data.file_path);
+        })
+        .catch(function(err) {
+          console.error('Could not load sample preset:', err);
+        });
     }
 
     function clearEditor() {
@@ -464,12 +613,122 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
       const textarea = document.getElementById('code-textarea');
       if (!textarea) return;
       const lines = textarea.value.split('\n');
-      const idx = Math.max(0, lineNo - 1);
+      const idx = Math.max(0, Math.min(lineNo - 1, Math.max(0, lines.length - 1)));
       const start = lines.slice(0, idx).join('\n').length + (idx > 0 ? 1 : 0);
       const end = start + (lines[idx] ? lines[idx].length : 0);
       textarea.focus();
       textarea.setSelectionRange(start, end);
+      const approxLineHeight = 24;
+      const targetScrollTop = Math.max(0, idx * approxLineHeight - textarea.clientHeight * 0.35);
+      textarea.scrollTop = targetScrollTop;
       syncEditorLineNumbers(lineNo);
+    }
+
+    function inspectHeatmapCell(cellBtn) {
+      const card = cellBtn.closest('[data-heatmap-card]');
+      if (!card) return;
+      const inspector = card.querySelector('[data-heatmap-inspector]');
+      if (!inspector) return;
+      const lineLabel = cellBtn.getAttribute('data-line-label') || '';
+      const count = Number(cellBtn.getAttribute('data-count') || '0');
+      const score = Number(cellBtn.getAttribute('data-score') || '0');
+      const sev = cellBtn.getAttribute('data-severity') || 'Clean';
+      const types = cellBtn.getAttribute('data-types') || '';
+      if (count === 0) {
+        inspector.textContent = lineLabel + ' · Clean (0 findings) · Click to jump to line';
+      } else {
+        const noun = count === 1 ? 'finding' : 'findings';
+        inspector.textContent = lineLabel + ' · ' + count + ' ' + noun + ' (' + sev + ', score ' + score + ') · ' + types;
+      }
+    }
+
+    function exitHeatmap3DFullscreen() {
+      document.querySelectorAll('.heatmap-3d-shell.is-fullscreen').forEach(function(shell) {
+        shell.classList.remove('is-fullscreen');
+        const fsBtn = shell.querySelector('[data-heatmap-fs-btn]');
+        if (fsBtn) fsBtn.textContent = 'Expand 3D';
+        if (window.RiskHeatmap3D && typeof window.RiskHeatmap3D.resize === 'function') {
+          window.RiskHeatmap3D.resize();
+        }
+      });
+    }
+
+    function jumpFrom3DToLine(lineNo) {
+      exitHeatmap3DFullscreen();
+      jumpToEditorLine(lineNo);
+    }
+
+    function switchHeatmapView(btn, mode) {
+      const card = btn.closest('[data-heatmap-card]');
+      if (!card) return;
+      const isLight = card.getAttribute('data-heatmap-theme') === 'light';
+      const view2d = card.querySelector('[data-heatmap-view="2d"]');
+      const view3d = card.querySelector('[data-heatmap-view="3d"]');
+
+      card.querySelectorAll('[data-heatmap-tab]').forEach(function(tabBtn) {
+        const isActive = tabBtn.getAttribute('data-heatmap-tab') === mode;
+        if (isLight) {
+          tabBtn.className = isActive
+            ? 'px-2.5 py-1 rounded text-[11px] font-semibold bg-slate-900 text-white transition cursor-pointer whitespace-nowrap shrink-0'
+            : 'px-2.5 py-1 rounded text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer whitespace-nowrap shrink-0';
+        } else {
+          tabBtn.className = isActive
+            ? 'px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800 text-white transition cursor-pointer whitespace-nowrap shrink-0'
+            : 'px-2.5 py-1 rounded text-[11px] font-medium text-slate-400 hover:text-slate-200 transition cursor-pointer whitespace-nowrap shrink-0';
+        }
+      });
+
+      if (mode === '3d') {
+        if (view2d) view2d.classList.add('hidden');
+        if (view3d) view3d.classList.remove('hidden');
+        const rawPayload = card.getAttribute('data-heatmap-payload') || '{}';
+        try {
+          const parsed = JSON.parse(rawPayload);
+          if (view3d && window.RiskHeatmap3D && typeof window.RiskHeatmap3D.mount === 'function') {
+            window.RiskHeatmap3D.mount(view3d, parsed, {
+              theme: isLight ? 'light' : 'dark',
+              onJumpLine: function(lineNo) {
+                jumpFrom3DToLine(lineNo);
+              },
+            });
+          }
+        } catch (err) {
+          console.error('Failed to mount 3D heatmap:', err);
+        }
+      } else {
+        exitHeatmap3DFullscreen();
+        if (window.RiskHeatmap3D && typeof window.RiskHeatmap3D.dispose === 'function') {
+          window.RiskHeatmap3D.dispose();
+        }
+        if (view3d) view3d.classList.add('hidden');
+        if (view2d) view2d.classList.remove('hidden');
+      }
+    }
+
+    function setHeatmap3DCamera(preset) {
+      if (window.RiskHeatmap3D && typeof window.RiskHeatmap3D.setPreset === 'function') {
+        window.RiskHeatmap3D.setPreset(preset);
+      }
+    }
+
+    function toggleHeatmap3DFullscreen(btn) {
+      const shell = btn.closest('.heatmap-3d-shell');
+      if (!shell) return;
+      const nextFs = !shell.classList.contains('is-fullscreen');
+      shell.classList.toggle('is-fullscreen', nextFs);
+      btn.textContent = nextFs ? 'Exit Fullscreen' : 'Expand 3D';
+      if (window.RiskHeatmap3D && typeof window.RiskHeatmap3D.resize === 'function') {
+        requestAnimationFrame(function() {
+          window.RiskHeatmap3D.resize();
+        });
+      }
+    }
+
+    function toggleHeatmap3DDock(btn) {
+      const wrapper = btn.closest('.heatmap-3d-dock-wrapper');
+      if (!wrapper) return;
+      const collapsed = wrapper.classList.toggle('is-collapsed');
+      btn.innerHTML = collapsed ? '&#x25B4; Show Controls' : '&#x25BE; Hide Controls';
     }
 
     function copyAuditJson(btn) {
@@ -482,6 +741,120 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
       });
     }
 
+    function toggleClassicCweTooltip(triggerBtn) {
+      const panelId = triggerBtn.getAttribute('aria-controls');
+      const panel = panelId ? document.getElementById(panelId) : null;
+      if (!panel) return;
+      const willOpen = panel.hasAttribute('hidden');
+      document.querySelectorAll('#classic-results [data-cwe-tooltip-panel]').forEach(function(p) {
+        p.setAttribute('hidden', '');
+      });
+      document.querySelectorAll('#classic-results [data-cwe-trigger]').forEach(function(b) {
+        b.setAttribute('aria-expanded', 'false');
+        b.classList.remove('bg-cyan-100', 'border-cyan-300');
+      });
+      if (willOpen) {
+        panel.removeAttribute('hidden');
+        triggerBtn.setAttribute('aria-expanded', 'true');
+        triggerBtn.classList.add('bg-cyan-100', 'border-cyan-300');
+      }
+    }
+
+    function closeClassicCweTooltip(closeBtn) {
+      const panel = closeBtn.closest('[data-cwe-tooltip-panel]');
+      if (!panel) return;
+      panel.setAttribute('hidden', '');
+      if (panel.id) {
+        const trigger = document.querySelector('[aria-controls="' + panel.id + '"]');
+        if (trigger) {
+          trigger.setAttribute('aria-expanded', 'false');
+          trigger.classList.remove('bg-cyan-100', 'border-cyan-300');
+          trigger.focus();
+        }
+      }
+    }
+
+    function closeAllClassicCweExplanations() {
+      document.querySelectorAll('#classic-results [data-cwe-tooltip-panel]').forEach(function(p) {
+        p.setAttribute('hidden', '');
+      });
+      document.querySelectorAll('#classic-results [data-cwe-trigger]').forEach(function(b) {
+        b.setAttribute('aria-expanded', 'false');
+        b.classList.remove('bg-cyan-100', 'border-cyan-300');
+      });
+      const legendBox = document.querySelector('#classic-results [data-cwe-legend-box]');
+      if (legendBox) {
+        const detail = legendBox.querySelector('[data-cwe-legend-detail]');
+        if (detail) {
+          detail.setAttribute('hidden', '');
+          detail.innerHTML = '';
+        }
+        legendBox.querySelectorAll('[data-cwe-legend-btn]').forEach(function(b) {
+          b.setAttribute('aria-expanded', 'false');
+          b.classList.remove('bg-cyan-50', 'border-cyan-300', 'font-bold');
+        });
+      }
+    }
+
+    function selectClassicCweLegend(btn) {
+      const box = btn.closest('[data-cwe-legend-box]');
+      if (!box) return;
+      const detail = box.querySelector('[data-cwe-legend-detail]');
+      if (!detail) return;
+      const wasActive = btn.getAttribute('aria-expanded') === 'true';
+
+      box.querySelectorAll('[data-cwe-legend-btn]').forEach(function(b) {
+        b.setAttribute('aria-expanded', 'false');
+        b.classList.remove('bg-cyan-50', 'border-cyan-300', 'font-bold');
+      });
+
+      if (wasActive) {
+        detail.setAttribute('hidden', '');
+        detail.innerHTML = '';
+        return;
+      }
+
+      const cid = btn.getAttribute('data-cwe-id') || '';
+      const cname = btn.getAttribute('data-cwe-name') || '';
+      const cdesc = btn.getAttribute('data-cwe-desc') || '';
+      const curl = btn.getAttribute('data-cwe-url') || '';
+      const ccount = Number(btn.getAttribute('data-cwe-count') || '0');
+      const filterUrl = btn.getAttribute('data-cwe-filter-url') || '';
+      const findingNoun = ccount === 1 ? 'finding' : 'findings';
+
+      btn.setAttribute('aria-expanded', 'true');
+      btn.classList.add('bg-cyan-50', 'border-cyan-300', 'font-bold');
+
+      detail.innerHTML =
+        '<div class="flex items-start justify-between gap-2 mb-1">' +
+          '<div class="font-semibold text-cyan-900">' +
+            '<span class="font-mono">' + escapeHtml(cid) + '</span>' +
+            (cname ? '<span aria-hidden="true" class="mx-1 text-cyan-700">&middot;</span><span>' + escapeHtml(cname) + '</span>' : '') +
+          '</div>' +
+          '<button type="button" onclick="closeAllClassicCweExplanations()" aria-label="Close CWE legend explanation" class="text-slate-500 hover:text-slate-900 px-1.5 py-0.5 rounded hover:bg-slate-100 transition cursor-pointer shrink-0">&#x2715;</button>' +
+        '</div>' +
+        '<p class="text-xs text-slate-700 leading-relaxed mb-2">' + escapeHtml(cdesc) + '</p>' +
+        '<div class="flex items-center justify-between gap-2 flex-wrap text-[11px] pt-1.5 border-t border-slate-200">' +
+          '<span class="text-slate-600 font-mono tabular-nums">' + ccount + ' ' + findingNoun + ' in current scan</span>' +
+          '<div class="flex items-center gap-3">' +
+            (filterUrl
+              ? '<button type="button" data-cwe-legend-filter class="text-cyan-800 hover:underline font-medium cursor-pointer whitespace-nowrap">Filter to ' + escapeHtml(cid) + '</button>'
+              : '') +
+            (curl
+              ? '<a href="' + escapeHtml(curl) + '" target="_blank" rel="noopener noreferrer" class="text-cyan-800 hover:underline font-medium whitespace-nowrap">MITRE Reference &#x2197;</a>'
+              : '') +
+          '</div>' +
+        '</div>';
+
+      const filterBtn = detail.querySelector('[data-cwe-legend-filter]');
+      if (filterBtn && filterUrl && window.htmx) {
+        filterBtn.addEventListener('click', function() {
+          window.htmx.ajax('GET', filterUrl, { target: '#classic-results', swap: 'innerHTML' });
+        });
+      }
+      detail.removeAttribute('hidden');
+    }
+
     function toggleExportMenu(btn) {
       const menu = btn.parentElement.querySelector('.export-menu');
       if (menu) menu.classList.toggle('hidden');
@@ -490,11 +863,18 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
     function setExportScope(btn, scope) {
       const menu = btn.closest('.export-menu');
       if (!menu) return;
+      const isClassicLight = Boolean(btn.closest('#classic-results'));
       menu.querySelectorAll('[data-scope-btn]').forEach(el => {
         const active = el.getAttribute('data-scope-btn') === scope;
-        el.className = active
-          ? 'px-2 py-1 rounded text-left bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-500/30 cursor-pointer'
-          : 'px-2 py-1 rounded text-left bg-slate-900 text-slate-400 hover:text-white border border-slate-800 cursor-pointer';
+        if (isClassicLight) {
+          el.className = active
+            ? 'px-2 py-1 rounded text-left bg-cyan-50 text-cyan-800 font-semibold border border-cyan-300 cursor-pointer'
+            : 'px-2 py-1 rounded text-left bg-white text-slate-600 hover:text-slate-900 border border-slate-200 cursor-pointer';
+        } else {
+          el.className = active
+            ? 'px-2 py-1 rounded text-left bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-500/30 cursor-pointer'
+            : 'px-2 py-1 rounded text-left bg-slate-900 text-slate-400 hover:text-white border border-slate-800 cursor-pointer';
+        }
       });
       const linksBox = menu.querySelector('[data-export-links]');
       if (!linksBox) return;
@@ -569,26 +949,128 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
       }
     }
 
+    let firebaseState = { ready: false, user: null, scans: [] };
+
+    window.showWorkbenchNotice = function(message, linkUrl, linkLabel) {
+      const banner = document.getElementById('workbench-notice-banner');
+      const textEl = document.getElementById('workbench-notice-text');
+      const linkEl = document.getElementById('workbench-notice-link');
+      if (!banner || !textEl || !linkEl) return;
+      textEl.textContent = message || '';
+      if (linkUrl && linkLabel) {
+        linkEl.href = linkUrl;
+        linkEl.textContent = linkLabel;
+        linkEl.classList.remove('hidden');
+      } else {
+        linkEl.classList.add('hidden');
+      }
+      banner.classList.remove('hidden');
+    };
+
+    window.onFirebaseStateChanged = function(nextState) {
+      firebaseState = nextState || { ready: false, user: null, scans: [] };
+      renderAuthControls();
+      renderHistoryList();
+      refreshRiskTrendline();
+    };
+
+    function renderAuthControls() {
+      const box = document.getElementById('firebase-auth-controls');
+      if (!box) return;
+      const user = firebaseState.user;
+      if (!user) {
+        box.innerHTML =
+          '<button type="button" id="google-signin-btn" onclick="window.firebaseSignInWithGoogle && window.firebaseSignInWithGoogle()" ' +
+          'class="px-3 py-2 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5">' +
+          '<span>Sign in with Google</span></button>';
+        return;
+      }
+      const displayName = escapeHtml(user.displayName || user.email || 'Account');
+      box.innerHTML =
+        '<div class="flex items-center gap-2 bg-slate-800/80 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs">' +
+          (user.photoURL
+            ? '<img src="' + escapeHtml(user.photoURL) + '" alt="" class="w-4 h-4 rounded shrink-0" referrerpolicy="no-referrer" />'
+            : '') +
+          '<span class="text-slate-200 font-medium whitespace-nowrap">' + displayName + '</span>' +
+          '<span class="text-[10px] font-mono text-emerald-400">Cloud Sync</span>' +
+          '<button type="button" onclick="window.firebaseSignOutUser && window.firebaseSignOutUser()" ' +
+          'class="ml-1 text-[11px] text-slate-400 hover:text-white underline cursor-pointer whitespace-nowrap">Sign out</button>' +
+        '</div>';
+    }
+
     function updateHistoryBadge() {
-      const items = readScanHistory();
+      const localItems = readScanHistory();
+      const cloudItems = Array.isArray(firebaseState.scans) ? firebaseState.scans : [];
+      const totalCount = firebaseState.user ? cloudItems.length + localItems.length : localItems.length;
       const label = document.getElementById('history-count-label');
-      if (label) label.textContent = '(' + items.length + ')';
+      if (label) label.textContent = '(' + totalCount + ')';
       const meta = document.getElementById('history-drawer-meta');
-      if (meta) meta.textContent = items.length + ' of ' + MAX_HISTORY_ITEMS + ' saved locally';
+      if (meta) {
+        meta.textContent = firebaseState.user
+          ? cloudItems.length + ' cloud (Firestore) · ' + localItems.length + ' of ' + MAX_HISTORY_ITEMS + ' local'
+          : localItems.length + ' of ' + MAX_HISTORY_ITEMS + ' saved locally';
+      }
       const clearBtn = document.getElementById('history-clear-btn');
       if (clearBtn) {
-        if (items.length > 0) clearBtn.classList.remove('hidden');
+        if (localItems.length > 0) clearBtn.classList.remove('hidden');
         else clearBtn.classList.add('hidden');
       }
+    }
+
+    function renderHistoryCard(entry, isCloud) {
+      const isActive = entry.id === activeHistoryEntryId;
+      const risk = String(entry.riskLevel || 'Low');
+      const riskLower = risk.toLowerCase();
+      const riskColor = (riskLower === 'high' || riskLower === 'critical')
+        ? 'text-rose-400'
+        : (riskLower === 'medium' ? 'text-amber-400' : 'text-emerald-400');
+      const cardBorder = isActive
+        ? 'border-cyan-500/60 bg-slate-800/80'
+        : 'border-slate-800 bg-slate-950/70 hover:border-slate-600';
+      const issueLabel = entry.vulnCount === 1 ? '1 issue' : entry.vulnCount + ' issues';
+      const lineLabel = entry.lineCount === 1 ? '1 line' : entry.lineCount + ' lines';
+      const timeText = formatHistoryTime(entry.timestamp);
+      const langLabel = entry.language ? String(entry.language) : 'Code';
+      const clickHandler = isCloud
+        ? 'restoreCloudHistoryEntry(\'' + escapeHtml(entry.id) + '\')'
+        : 'restoreHistoryEntry(\'' + escapeHtml(entry.id) + '\')';
+      const removeHandler = isCloud
+        ? 'removeCloudHistoryEntry(\'' + escapeHtml(entry.id) + '\')'
+        : 'removeHistoryEntry(\'' + escapeHtml(entry.id) + '\')';
+      const sourceBadge = isCloud
+        ? '<span class="text-[10px] font-mono text-emerald-400">Cloud</span>'
+        : '<span class="text-[10px] font-mono text-slate-500">Local</span>';
+
+      return (
+        '<div class="rounded-xl border transition ' + cardBorder + ' flex items-stretch overflow-hidden">' +
+          '<button type="button" onclick="' + clickHandler + '" class="flex-1 min-w-0 p-3 text-left cursor-pointer focus:outline-none">' +
+            '<div class="flex items-center justify-between gap-2 mb-1">' +
+              '<span class="text-xs font-semibold ' + riskColor + '">' + escapeHtml(risk) + ' Risk</span>' +
+              '<div class="flex items-center gap-2">' +
+                sourceBadge +
+                (isActive ? '<span class="text-[11px] font-medium text-cyan-300">Loaded</span>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="text-[11px] text-slate-400 font-mono tabular-nums mb-1.5">' +
+              escapeHtml(langLabel) + ' · ' + escapeHtml(issueLabel) + ' · ' + escapeHtml(entry.confidencePct) + '% conf' +
+              (timeText ? ' · ' + escapeHtml(timeText) : '') +
+            '</div>' +
+            '<div class="text-xs font-mono text-slate-200 history-truncate">' + escapeHtml(entry.codePreview) + '</div>' +
+            '<div class="text-[11px] text-slate-500 font-mono tabular-nums mt-1">' + escapeHtml(lineLabel) + '</div>' +
+          '</button>' +
+          '<button type="button" onclick="' + removeHandler + '" title="Remove saved scan" aria-label="Remove saved scan" class="px-2.5 text-slate-500 hover:text-rose-300 hover:bg-slate-800/70 border-l border-slate-800/80 transition cursor-pointer shrink-0 flex items-center">&#x2715;</button>' +
+        '</div>'
+      );
     }
 
     function renderHistoryList() {
       updateHistoryBadge();
       const container = document.getElementById('history-list');
       if (!container) return;
-      const items = readScanHistory();
+      const localItems = readScanHistory();
+      const cloudItems = firebaseState.user && Array.isArray(firebaseState.scans) ? firebaseState.scans : [];
 
-      if (items.length === 0) {
+      if (localItems.length === 0 && cloudItems.length === 0) {
         container.innerHTML =
           '<div class="my-auto py-10 px-4 text-center flex flex-col items-center">' +
             '<div class="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700/70 flex items-center justify-center mb-3 text-slate-400">' +
@@ -597,45 +1079,24 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
               '</svg>' +
             '</div>' +
             '<div class="text-sm font-semibold text-slate-200">No Scans Saved Yet</div>' +
-            '<p class="text-xs text-slate-400 mt-1.5 max-w-xs leading-relaxed">Run a security audit to save up to 5 recent reports locally in your browser.</p>' +
+            '<p class="text-xs text-slate-400 mt-1.5 max-w-xs leading-relaxed">Run a security audit to save up to 5 recent reports locally, or sign in with Google to persist scans in Firestore.</p>' +
             '<button type="button" onclick="closeHistoryDrawer()" class="mt-4 px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition cursor-pointer">Back to Editor</button>' +
           '</div>';
         return;
       }
 
-      container.innerHTML = items.map(function(entry) {
-        const isActive = entry.id === activeHistoryEntryId;
-        const risk = String(entry.riskLevel || 'Low');
-        const riskLower = risk.toLowerCase();
-        const riskColor = (riskLower === 'high' || riskLower === 'critical')
-          ? 'text-rose-400'
-          : (riskLower === 'medium' ? 'text-amber-400' : 'text-emerald-400');
-        const cardBorder = isActive
-          ? 'border-cyan-500/60 bg-slate-800/80'
-          : 'border-slate-800 bg-slate-950/70 hover:border-slate-600';
-        const issueLabel = entry.vulnCount === 1 ? '1 issue' : entry.vulnCount + ' issues';
-        const lineLabel = entry.lineCount === 1 ? '1 line' : entry.lineCount + ' lines';
-        const timeText = formatHistoryTime(entry.timestamp);
-        const langLabel = entry.language ? String(entry.language) : 'Code';
-
-        return (
-          '<div class="rounded-xl border transition ' + cardBorder + ' flex items-stretch overflow-hidden">' +
-            '<button type="button" onclick="restoreHistoryEntry(\'' + escapeHtml(entry.id) + '\')" class="flex-1 min-w-0 p-3 text-left cursor-pointer focus:outline-none">' +
-              '<div class="flex items-center justify-between gap-2 mb-1">' +
-                '<span class="text-xs font-semibold ' + riskColor + '">' + escapeHtml(risk) + ' Risk</span>' +
-                (isActive ? '<span class="text-[11px] font-medium text-cyan-300">Loaded</span>' : '') +
-              '</div>' +
-              '<div class="text-[11px] text-slate-400 font-mono tabular-nums mb-1.5">' +
-                escapeHtml(langLabel) + ' · ' + escapeHtml(issueLabel) + ' · ' + escapeHtml(entry.confidencePct) + '% conf' +
-                (timeText ? ' · ' + escapeHtml(timeText) : '') +
-              '</div>' +
-              '<div class="text-xs font-mono text-slate-200 history-truncate">' + escapeHtml(entry.codePreview) + '</div>' +
-              '<div class="text-[11px] text-slate-500 font-mono tabular-nums mt-1">' + escapeHtml(lineLabel) + '</div>' +
-            '</button>' +
-            '<button type="button" onclick="removeHistoryEntry(\'' + escapeHtml(entry.id) + '\')" title="Remove saved scan" aria-label="Remove saved scan" class="px-2.5 text-slate-500 hover:text-rose-300 hover:bg-slate-800/70 border-l border-slate-800/80 transition cursor-pointer shrink-0 flex items-center">&#x2715;</button>' +
-          '</div>'
-        );
-      }).join('');
+      let html = '';
+      if (cloudItems.length > 0) {
+        html += '<div class="text-[11px] font-semibold text-emerald-400 tracking-wide mb-1">Firestore Cloud History</div>';
+        html += cloudItems.map(function(entry) { return renderHistoryCard(entry, true); }).join('');
+      }
+      if (localItems.length > 0) {
+        if (cloudItems.length > 0) {
+          html += '<div class="text-[11px] font-semibold text-slate-400 tracking-wide mt-3 mb-1">Browser Local Storage (Last 5)</div>';
+        }
+        html += localItems.map(function(entry) { return renderHistoryCard(entry, false); }).join('');
+      }
+      container.innerHTML = html;
     }
 
     function addScanToHistory(code, result) {
@@ -667,6 +1128,29 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
       writeScanHistory(updated);
       activeHistoryEntryId = entryId;
       renderHistoryList();
+
+      const fp = document.getElementById('editor-file-path')?.value || '';
+      if (window.RiskTrendline && typeof window.RiskTrendline.recordSession === 'function') {
+        window.RiskTrendline.recordSession({
+          code: code,
+          result: result,
+          filePath: fp,
+          historyId: entryId,
+          timestamp: entry.timestamp,
+          codePreview: meta.preview,
+        });
+      }
+      refreshRiskTrendline();
+
+      if (firebaseState.user && typeof window.saveScanToFirestore === 'function') {
+        window.saveScanToFirestore(code, result, {
+          lineCount: meta.lineCount,
+          preview: meta.preview,
+          filePath: fp,
+        }).catch(function(err) {
+          console.error('Failed to persist scan to Firestore:', err);
+        });
+      }
     }
 
     function openHistoryDrawer() {
@@ -685,12 +1169,8 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
       if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
     }
 
-    function restoreHistoryEntry(entryId) {
-      const entry = readScanHistory().find(function(item) {
-        return item.id === entryId;
-      });
+    function applyRestoredScanEntry(entry) {
       if (!entry) return;
-
       const textarea = document.getElementById('code-textarea');
       if (textarea) {
         textarea.value = entry.code;
@@ -702,15 +1182,18 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
       if (select) {
         select.value = langSlug;
       }
-      onLanguageChange(langSlug);
+      onLanguageChange(langSlug, entry.filePath || undefined);
 
       activeHistoryEntryId = entry.id;
       renderHistoryList();
       closeHistoryDrawer();
 
       if (window.htmx) {
-        window.htmx.ajax('POST', '/htmx/restore', {
-          target: '#results-panel',
+        const classicTarget = document.getElementById('classic-results');
+        const targetSelector = classicTarget ? '#classic-results' : '#results-panel';
+        const restoreEndpoint = classicTarget ? '/htmx/classic-restore' : '/htmx/restore';
+        window.htmx.ajax('POST', restoreEndpoint, {
+          target: targetSelector,
           swap: 'innerHTML',
           values: {
             code: entry.code,
@@ -718,6 +1201,19 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
           },
         });
       }
+    }
+
+    function restoreHistoryEntry(entryId) {
+      const entry = readScanHistory().find(function(item) {
+        return item.id === entryId;
+      });
+      applyRestoredScanEntry(entry);
+    }
+
+    function restoreCloudHistoryEntry(entryId) {
+      if (typeof window.getCloudScanById !== 'function') return;
+      const entry = window.getCloudScanById(entryId);
+      applyRestoredScanEntry(entry);
     }
 
     function removeHistoryEntry(entryId) {
@@ -731,19 +1227,76 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
       renderHistoryList();
     }
 
+    function removeCloudHistoryEntry(entryId) {
+      if (activeHistoryEntryId === entryId) {
+        activeHistoryEntryId = null;
+      }
+      if (typeof window.deleteCloudScanFromFirestore === 'function') {
+        window.deleteCloudScanFromFirestore(entryId).catch(function(err) {
+          console.error('Failed to delete cloud scan:', err);
+        });
+      }
+    }
+
+    function restoreTrendlineSession(session) {
+      if (!session) return;
+      if (session.source === 'cloud' && session.historyId) {
+        restoreCloudHistoryEntry(session.historyId);
+        return;
+      }
+      const localItems = readScanHistory();
+      const matched =
+        localItems.find(function(item) { return item.id === session.historyId; }) ||
+        localItems.find(function(item) {
+          return item.codePreview === session.codePreview && item.language === session.language && item.vulnCount === session.vulnCount;
+        });
+      if (matched) {
+        applyRestoredScanEntry(matched);
+      }
+    }
+
+    function refreshRiskTrendline() {
+      if (!window.RiskTrendline || typeof window.RiskTrendline.mountAll !== 'function') return;
+      const localItems = readScanHistory();
+      const cloudItems = firebaseState.user && Array.isArray(firebaseState.scans) ? firebaseState.scans : [];
+      window.RiskTrendline.mountAll({
+        localHistory: localItems,
+        cloudScans: cloudItems,
+        activeHistoryId: activeHistoryEntryId,
+        onRestoreSession: restoreTrendlineSession,
+        onClearLocalTrend: function() {
+          refreshRiskTrendline();
+        },
+      });
+    }
+
     function clearScanHistory() {
       try {
         window.localStorage.removeItem(HISTORY_STORAGE_KEY);
       } catch (_) {}
+      if (window.RiskTrendline && typeof window.RiskTrendline.clearLocalTrend === 'function') {
+        window.RiskTrendline.clearLocalTrend();
+      }
       activeHistoryEntryId = null;
       renderHistoryList();
+      refreshRiskTrendline();
     }
+
+    document.body.addEventListener('htmx:beforeSwap', function(event) {
+      const target = event.detail && event.detail.target;
+      if (target && (target.id === 'results-panel' || target.id === 'classic-results')) {
+        exitHeatmap3DFullscreen();
+        if (window.RiskHeatmap3D && typeof window.RiskHeatmap3D.dispose === 'function') {
+          window.RiskHeatmap3D.dispose();
+        }
+      }
+    });
 
     document.body.addEventListener('htmx:afterSwap', function(event) {
       const target = event.detail && event.detail.target;
       if (!target) return;
 
-      if (target.id === 'results-panel') {
+      if (target.id === 'results-panel' || target.id === 'classic-results') {
         const root = document.getElementById('results-root');
         if (root && root.getAttribute('data-record-history') === '1') {
           const snapshotRaw = root.getAttribute('data-snapshot');
@@ -755,6 +1308,7 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
             } catch (_) {}
           }
         }
+        refreshRiskTrendline();
       } else if (target.id === 'editor-section') {
         activeHistoryEntryId = null;
         updateHistoryBadge();
@@ -763,8 +1317,17 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
 
     document.addEventListener('keydown', function(event) {
       if (event.key === 'Escape') {
+        exitHeatmap3DFullscreen();
+        closeClassicCweExplanations();
         closeHistoryDrawer();
         closeUploadModal();
+      } else if (
+        (event.key === 'h' || event.key === 'H') &&
+        document.querySelector('.heatmap-3d-shell.is-fullscreen') &&
+        !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName || '')
+      ) {
+        const btn = document.querySelector('.heatmap-3d-shell.is-fullscreen .heatmap-3d-dock-toggle');
+        if (btn) toggleHeatmap3DDock(btn);
       }
     });
 
@@ -776,6 +1339,7 @@ gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
 
     document.addEventListener('DOMContentLoaded', function() {
       updateHistoryBadge();
+      refreshRiskTrendline();
     });
   </script>
 </body>

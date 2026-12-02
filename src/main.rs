@@ -53,6 +53,14 @@ use crate::scoring::{compute_risk_assessment, deduplicate_findings};
 
 const APP_CSS: &str = include_str!("../static/app.css");
 const HTMX_JS: &str = include_str!("../static/htmx.min.js");
+const FIREBASE_CLIENT_JS: &str = include_str!("../static/firebase-client.js");
+const RISK_HEATMAP_3D_JS: &str = include_str!("../static/risk-heatmap-3d.js");
+const RISK_TRENDLINE_JS: &str = include_str!("../static/risk-trendline.js");
+const FIREBASE_CONFIG_JSON: &str = include_str!("../firebase-applet-config.json");
+const LOGO_PNG: &[u8] = include_bytes!("../static/logo.png");
+const FAVICON_32_PNG: &[u8] = include_bytes!("../static/favicon-32.png");
+const APPLE_TOUCH_ICON_PNG: &[u8] = include_bytes!("../static/apple-touch-icon.png");
+const FAVICON_ICO: &[u8] = include_bytes!("../favicon.ico");
 const MAX_CACHED_AUDITS: usize = 60;
 const MAX_BUNDLE_FILES: usize = 30;
 
@@ -111,19 +119,90 @@ struct ConfidencePresetView {
 }
 
 #[derive(Clone)]
+struct CweFilterOption {
+    id: String,
+    short_name: String,
+    description: String,
+    url: Option<String>,
+    count: usize,
+    is_selected: bool,
+    toggle_target: String,
+    chip_class: String,
+    light_chip_class: String,
+}
+
+#[derive(Clone, serde::Serialize)]
+struct HeatmapBucketView {
+    index: usize,
+    start_line: usize,
+    end_line: usize,
+    line_range_label: String,
+    finding_count: usize,
+    risk_score: usize,
+    critical_count: usize,
+    high_count: usize,
+    medium_count: usize,
+    low_count: usize,
+    dominant_severity: String,
+    focus_line: usize,
+    heat_intensity: usize,
+    bar_height_pct: usize,
+    dark_cell_class: &'static str,
+    light_cell_class: &'static str,
+    tooltip_text: String,
+    sample_types_label: String,
+    sample_types: Vec<String>,
+}
+
+#[derive(Clone, serde::Serialize)]
+struct HeatmapSummary {
+    total_code_lines: usize,
+    mid_line: usize,
+    affected_lines_count: usize,
+    hotspot_line: Option<usize>,
+    hotspot_score: usize,
+    hotspot_range_label: String,
+    file_level_count: usize,
+    density_pct: usize,
+    max_bucket_score: usize,
+    buckets: Vec<HeatmapBucketView>,
+}
+
+impl HeatmapSummary {
+    fn empty() -> Self {
+        Self {
+            total_code_lines: 1,
+            mid_line: 1,
+            affected_lines_count: 0,
+            hotspot_line: None,
+            hotspot_score: 0,
+            hotspot_range_label: String::new(),
+            file_level_count: 0,
+            density_pct: 0,
+            max_bucket_score: 0,
+            buckets: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone)]
 struct VulnerabilityView {
     severity: String,
     severity_badge_class: &'static str,
+    light_severity_badge_class: &'static str,
     confidence_pct: Option<i64>,
     highlighted_type: String,
     highlighted_description: String,
     highlighted_fix: String,
     line_number: usize,
     cwe_id: Option<String>,
+    cwe_name: Option<String>,
+    cwe_description: Option<String>,
     cwe_url: Option<String>,
     rule_id: Option<String>,
     disposition_label: String,
     disposition_badge_class: &'static str,
+    light_disposition_badge_class: &'static str,
     attack_label: Option<String>,
     attack_url: Option<String>,
     evidence: Option<String>,
@@ -159,8 +238,7 @@ struct EditorFragmentTemplate {
 #[derive(Template)]
 #[template(path = "classic_results.html")]
 struct ClassicResultsTemplate {
-    audit_id: String,
-    raw_json_pretty: String,
+    r: ResultsTemplate,
 }
 
 #[derive(Template)]
@@ -172,6 +250,7 @@ struct ResultsTemplate {
     should_record_history: bool,
     risk_level: String,
     risk_banner_class: String,
+    light_risk_banner_class: String,
     risk_explanation: Option<String>,
     confidence_pct: i64,
     total_vuln_count: usize,
@@ -179,6 +258,8 @@ struct ResultsTemplate {
     filtered_count_label: String,
     confidence_qualified_count: usize,
     total_risk_points: usize,
+    session_risk_points: usize,
+    current_risk_score: usize,
     max_chart_count: usize,
     provider: String,
     language_label: String,
@@ -187,14 +268,20 @@ struct ResultsTemplate {
     parser_warnings: Vec<String>,
     selected_severity: String,
     selected_severity_label: String,
+    selected_cwe: String,
+    selected_cwe_label: String,
+    selected_cwe_encoded: String,
     min_confidence: i64,
     search_query: String,
     search_query_encoded: String,
     active_tab: String,
     is_filtered: bool,
+    cwe_options: Vec<CweFilterOption>,
     static_findings_count: usize,
     static_findings: Vec<BanditIssue>,
     chart_bars: Vec<ChartBarView>,
+    heatmap: HeatmapSummary,
+    heatmap_json: String,
     confidence_presets: Vec<ConfidencePresetView>,
     filtered_vulns: Vec<VulnerabilityView>,
     raw_json_pretty: String,
@@ -211,6 +298,7 @@ impl ResultsTemplate {
             should_record_history: false,
             risk_level: String::new(),
             risk_banner_class: String::new(),
+            light_risk_banner_class: String::new(),
             risk_explanation: None,
             confidence_pct: 0,
             total_vuln_count: 0,
@@ -218,6 +306,8 @@ impl ResultsTemplate {
             filtered_count_label: "0".to_string(),
             confidence_qualified_count: 0,
             total_risk_points: 0,
+            session_risk_points: 0,
+            current_risk_score: 0,
             max_chart_count: 1,
             provider: String::new(),
             language_label: String::new(),
@@ -226,14 +316,20 @@ impl ResultsTemplate {
             parser_warnings: Vec::new(),
             selected_severity: "ALL".to_string(),
             selected_severity_label: "All Severities".to_string(),
+            selected_cwe: "ALL".to_string(),
+            selected_cwe_label: "All CWEs".to_string(),
+            selected_cwe_encoded: "ALL".to_string(),
             min_confidence: 0,
             search_query: String::new(),
             search_query_encoded: String::new(),
             active_tab: "cards".to_string(),
             is_filtered: false,
+            cwe_options: Vec::new(),
             static_findings_count: 0,
             static_findings: Vec::new(),
             chart_bars: Vec::new(),
+            heatmap: HeatmapSummary::empty(),
+            heatmap_json: "{}".to_string(),
             confidence_presets: Vec::new(),
             filtered_vulns: Vec::new(),
             raw_json_pretty: String::new(),
@@ -310,15 +406,40 @@ fn severity_filter_label(normalized: &str) -> &'static str {
     }
 }
 
+fn normalize_cwe_filter(raw: &str) -> String {
+    let trimmed = raw.trim().to_ascii_uppercase();
+    if trimmed.is_empty() || trimmed == "ALL" {
+        "ALL".to_string()
+    } else if trimmed == "UNSPECIFIED" {
+        "UNSPECIFIED".to_string()
+    } else {
+        trimmed
+    }
+}
+
+fn cwe_numeric_sort_key(cwe_id: &str) -> (u8, u32, String) {
+    if let Some(rest) = cwe_id.strip_prefix("CWE-") {
+        if let Ok(num) = rest.parse::<u32>() {
+            return (0, num, cwe_id.to_string());
+        }
+    }
+    if cwe_id == "UNSPECIFIED" {
+        return (2, u32::MAX, cwe_id.to_string());
+    }
+    (1, u32::MAX, cwe_id.to_string())
+}
+
 fn filter_vulnerabilities(
     vulns: &[Vulnerability],
     global_conf: Option<f64>,
     severity_filter: &str,
+    cwe_filter: &str,
     min_confidence: i64,
     query: &str,
 ) -> (Vec<Vulnerability>, usize) {
     let q_lower = query.trim().to_ascii_lowercase();
     let sev_norm = normalize_severity_filter(severity_filter);
+    let cwe_norm = normalize_cwe_filter(cwe_filter);
 
     let mut confidence_qualified = 0usize;
     let mut filtered = Vec::new();
@@ -338,6 +459,18 @@ fn filter_vulnerabilities(
         };
         if !sev_matches {
             continue;
+        }
+
+        if cwe_norm != "ALL" {
+            let v_cwe = v
+                .cwe_id
+                .as_deref()
+                .map(|c| c.trim().to_ascii_uppercase())
+                .filter(|c| !c.is_empty())
+                .unwrap_or_else(|| "UNSPECIFIED".to_string());
+            if v_cwe != cwe_norm {
+                continue;
+            }
         }
 
         if !q_lower.is_empty() {
@@ -372,26 +505,398 @@ fn filter_vulnerabilities(
     (filtered, confidence_qualified)
 }
 
+fn severity_risk_weight(severity: &str) -> usize {
+    match severity.trim().to_ascii_lowercase().as_str() {
+        "critical" => 4,
+        "high" => 3,
+        "medium" => 2,
+        "low" | "info" | "informational" => 1,
+        _ => 2,
+    }
+}
+
+fn compute_session_risk_score(vulns: &[Vulnerability]) -> (usize, usize) {
+    let mut risk_points = 0usize;
+    for v in vulns {
+        if v.disposition == Some(FindingDisposition::Suppressed) {
+            continue;
+        }
+        risk_points += severity_risk_weight(&v.severity);
+    }
+    let risk_score = if risk_points == 0 {
+        0
+    } else {
+        (100.0 * (1.0 - (-(risk_points as f64) / 16.0).exp()))
+            .round()
+            .clamp(4.0, 100.0) as usize
+    };
+    (risk_points, risk_score)
+}
+
+fn build_line_heatmap(code: &str, vulns: &[Vulnerability]) -> (HeatmapSummary, String) {
+    let code_lines = code.lines().count();
+    let max_vuln_line = vulns
+        .iter()
+        .map(|v| v.end_line.unwrap_or(v.line_number).max(v.line_number))
+        .max()
+        .unwrap_or(0);
+    let total_code_lines = code_lines.max(max_vuln_line).max(1);
+    let mid_line = (total_code_lines / 2).max(1);
+
+    let bucket_count = total_code_lines.min(48);
+
+    #[derive(Default)]
+    struct RawBucket {
+        start_line: usize,
+        end_line: usize,
+        finding_count: usize,
+        risk_score: usize,
+        critical_count: usize,
+        high_count: usize,
+        medium_count: usize,
+        low_count: usize,
+        best_focus_line: usize,
+        best_focus_weight: usize,
+        sample_types: Vec<String>,
+    }
+
+    let mut raw_buckets: Vec<RawBucket> = (0..bucket_count)
+        .map(|i| {
+            let start_line = ((i * total_code_lines) / bucket_count) + 1;
+            let end_line = (((i + 1) * total_code_lines) / bucket_count)
+                .max(start_line)
+                .min(total_code_lines);
+            RawBucket {
+                start_line,
+                end_line,
+                best_focus_line: start_line,
+                ..Default::default()
+            }
+        })
+        .collect();
+
+    let mut affected_lines = std::collections::BTreeSet::new();
+    let mut per_line_scores: std::collections::BTreeMap<usize, usize> =
+        std::collections::BTreeMap::new();
+    let mut file_level_count = 0usize;
+
+    for v in vulns {
+        if v.line_number == 0 {
+            file_level_count += 1;
+            continue;
+        }
+        let clamped_line = v.line_number.clamp(1, total_code_lines);
+        let weight = severity_risk_weight(&v.severity);
+        affected_lines.insert(clamped_line);
+        *per_line_scores.entry(clamped_line).or_insert(0) += weight;
+
+        let bucket_idx = raw_buckets
+            .iter()
+            .position(|b| clamped_line >= b.start_line && clamped_line <= b.end_line)
+            .unwrap_or_else(|| raw_buckets.len().saturating_sub(1));
+
+        let b = &mut raw_buckets[bucket_idx];
+        b.finding_count += 1;
+        b.risk_score += weight;
+        match v.severity.trim().to_ascii_lowercase().as_str() {
+            "critical" => b.critical_count += 1,
+            "high" => b.high_count += 1,
+            "medium" => b.medium_count += 1,
+            _ => b.low_count += 1,
+        }
+        if weight > b.best_focus_weight
+            || (weight == b.best_focus_weight && clamped_line < b.best_focus_line)
+        {
+            b.best_focus_weight = weight;
+            b.best_focus_line = clamped_line;
+        }
+        if b.sample_types.len() < 3 && !b.sample_types.iter().any(|t| t == &v.vuln_type) {
+            b.sample_types.push(v.vuln_type.clone());
+        }
+    }
+
+    let max_bucket_score = raw_buckets.iter().map(|b| b.risk_score).max().unwrap_or(0);
+    let mut hotspot_line = None;
+    let mut hotspot_score = 0usize;
+    for (line, score) in &per_line_scores {
+        if *score > hotspot_score {
+            hotspot_score = *score;
+            hotspot_line = Some(*line);
+        }
+    }
+
+    let hotspot_range_label = if let Some(hl) = hotspot_line {
+        format!("Line {}", hl)
+    } else {
+        "None".to_string()
+    };
+
+    let buckets: Vec<HeatmapBucketView> = raw_buckets
+        .into_iter()
+        .enumerate()
+        .map(|(index, b)| {
+            let line_range_label = if b.start_line == b.end_line {
+                format!("L{}", b.start_line)
+            } else {
+                format!("L{}–{}", b.start_line, b.end_line)
+            };
+            let full_range_label = if b.start_line == b.end_line {
+                format!("Line {}", b.start_line)
+            } else {
+                format!("Lines {}–{}", b.start_line, b.end_line)
+            };
+
+            let (
+                heat_intensity,
+                bar_height_pct,
+                dominant_severity,
+                dark_cell_class,
+                light_cell_class,
+            ) = if b.finding_count == 0 {
+                (
+                    0,
+                    14,
+                    "Clean".to_string(),
+                    "bg-slate-800/75 border-slate-700/50 hover:border-slate-500",
+                    "bg-slate-100 border-slate-200 hover:border-slate-400",
+                )
+            } else {
+                let intensity = ((b.risk_score as f64 / max_bucket_score.max(1) as f64) * 100.0)
+                    .round()
+                    .clamp(15.0, 100.0) as usize;
+                let height_pct = 28 + ((intensity * 72) / 100);
+                let dom = if b.critical_count > 0 {
+                    "Critical"
+                } else if b.high_count > 0 {
+                    "High"
+                } else if b.medium_count > 0 {
+                    "Medium"
+                } else {
+                    "Low"
+                };
+
+                let (dark_cls, light_cls) =
+                    if b.critical_count > 0 || (intensity >= 80 && b.high_count > 0) {
+                        (
+                            "bg-rose-500 border-rose-300 hover:border-white",
+                            "bg-rose-500 border-rose-700 hover:border-rose-900",
+                        )
+                    } else if b.high_count > 0 || intensity >= 56 {
+                        (
+                            "bg-orange-500/80 border-orange-400/90 hover:border-orange-200",
+                            "bg-orange-400 border-orange-500 hover:border-orange-700",
+                        )
+                    } else if b.medium_count > 0 || intensity >= 26 {
+                        (
+                            "bg-amber-500/65 border-amber-400/80 hover:border-amber-300",
+                            "bg-amber-300 border-amber-500 hover:border-amber-700",
+                        )
+                    } else {
+                        (
+                            "bg-emerald-500/45 border-emerald-400/60 hover:border-emerald-300",
+                            "bg-emerald-200 border-emerald-400 hover:border-emerald-600",
+                        )
+                    };
+
+                (intensity, height_pct, dom.to_string(), dark_cls, light_cls)
+            };
+
+            let sample_types_label = if b.sample_types.is_empty() {
+                "No findings in this range".to_string()
+            } else {
+                b.sample_types.join(", ")
+            };
+
+            let tooltip_text = if b.finding_count == 0 {
+                format!(
+                    "{} · Clean · Click to inspect Line {}",
+                    full_range_label, b.start_line
+                )
+            } else {
+                format!(
+                    "{} · {} {} ({}) · Risk Score {} · Click to jump to Line {}",
+                    full_range_label,
+                    b.finding_count,
+                    if b.finding_count == 1 {
+                        "finding"
+                    } else {
+                        "findings"
+                    },
+                    dominant_severity,
+                    b.risk_score,
+                    b.best_focus_line
+                )
+            };
+
+            HeatmapBucketView {
+                index,
+                start_line: b.start_line,
+                end_line: b.end_line,
+                line_range_label,
+                finding_count: b.finding_count,
+                risk_score: b.risk_score,
+                critical_count: b.critical_count,
+                high_count: b.high_count,
+                medium_count: b.medium_count,
+                low_count: b.low_count,
+                dominant_severity,
+                focus_line: b.best_focus_line,
+                heat_intensity,
+                bar_height_pct,
+                dark_cell_class,
+                light_cell_class,
+                tooltip_text,
+                sample_types_label,
+                sample_types: b.sample_types,
+            }
+        })
+        .collect();
+
+    let affected_lines_count = affected_lines.len();
+    let density_pct =
+        ((affected_lines_count as f64 / total_code_lines as f64) * 100.0).round() as usize;
+
+    let summary = HeatmapSummary {
+        total_code_lines,
+        mid_line,
+        affected_lines_count,
+        hotspot_line,
+        hotspot_score,
+        hotspot_range_label,
+        file_level_count,
+        density_pct,
+        max_bucket_score,
+        buckets,
+    };
+    let json_payload = serde_json::to_string(&summary).unwrap_or_else(|_| "{}".to_string());
+    (summary, json_payload)
+}
+
+struct ResultsRenderParams<'a> {
+    code: &'a str,
+    selected_severity: &'a str,
+    selected_cwe: &'a str,
+    min_confidence: i64,
+    search_query: &'a str,
+    active_tab: &'a str,
+    should_record_history: bool,
+}
+
 fn build_results_template(
     audit_id: String,
     result: &AnalysisResponse,
-    selected_severity: &str,
-    min_confidence: i64,
-    search_query: &str,
-    active_tab: &str,
-    should_record_history: bool,
+    params: ResultsRenderParams<'_>,
 ) -> ResultsTemplate {
-    let selected_severity = normalize_severity_filter(selected_severity);
+    let selected_severity = normalize_severity_filter(params.selected_severity);
     let selected_severity_label = severity_filter_label(selected_severity);
+    let selected_cwe = normalize_cwe_filter(params.selected_cwe);
+    let min_confidence = params.min_confidence;
+    let search_query = params.search_query;
+    let active_tab = params.active_tab;
+    let should_record_history = params.should_record_history;
     let all_vulns = result.vulnerabilities.as_deref().unwrap_or(&[]);
     let total_vuln_count = all_vulns.len();
     let (filtered_raw, confidence_qualified_count) = filter_vulnerabilities(
         all_vulns,
         result.confidence_score,
         selected_severity,
+        &selected_cwe,
         min_confidence,
         search_query,
     );
+    let (heatmap, heatmap_json) = build_line_heatmap(params.code, &filtered_raw);
+
+    let mut cwe_counts: std::collections::BTreeMap<String, usize> =
+        std::collections::BTreeMap::new();
+    for v in all_vulns {
+        if finding_confidence_pct(v, result.confidence_score) < min_confidence {
+            continue;
+        }
+        let cid = v
+            .cwe_id
+            .as_deref()
+            .map(|c| c.trim().to_ascii_uppercase())
+            .filter(|c| !c.is_empty())
+            .unwrap_or_else(|| "UNSPECIFIED".to_string());
+        *cwe_counts.entry(cid).or_insert(0) += 1;
+    }
+
+    let mut cwe_entries: Vec<(String, usize)> = cwe_counts.into_iter().collect();
+    cwe_entries.sort_by_key(|(cid, _)| cwe_numeric_sort_key(cid));
+    let cwe_options: Vec<CweFilterOption> = cwe_entries
+        .into_iter()
+        .map(|(cid, count)| {
+            let cwe_def = if cid == "UNSPECIFIED" {
+                None
+            } else {
+                cwe::lookup_cwe(&cid)
+            };
+            let short_name = if cid == "UNSPECIFIED" {
+                "Uncategorized".to_string()
+            } else {
+                cwe_def
+                    .map(|c| c.name.to_string())
+                    .unwrap_or_else(|| cid.clone())
+            };
+            let description = if cid == "UNSPECIFIED" {
+                "Findings without an explicit CWE identifier assigned by the rule or analyzer."
+                    .to_string()
+            } else if let Some(def) = cwe_def {
+                def.description.to_string()
+            } else {
+                format!(
+                    "Common Weakness Enumeration entry {} classification in the MITRE CWE catalog.",
+                    cid
+                )
+            };
+            let url = if cid == "UNSPECIFIED" {
+                None
+            } else if let Some(def) = cwe_def {
+                Some(def.url.to_string())
+            } else {
+                cid.strip_prefix("CWE-")
+                    .filter(|digits| !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()))
+                    .map(|digits| format!("https://cwe.mitre.org/data/definitions/{}.html", digits))
+            };
+            let is_selected = selected_cwe == cid;
+            let toggle_target = if is_selected {
+                "ALL".to_string()
+            } else {
+                cid.clone()
+            };
+            let chip_class = if is_selected {
+                "bg-cyan-500/20 text-cyan-300 border-cyan-500/40 font-bold".to_string()
+            } else {
+                "bg-slate-900 text-slate-400 hover:text-slate-200 border-slate-800 hover:border-slate-700".to_string()
+            };
+            let light_chip_class = if is_selected {
+                "bg-cyan-50 text-cyan-800 border-cyan-300 font-bold".to_string()
+            } else {
+                "bg-white text-slate-600 hover:text-slate-900 border-slate-200 hover:border-slate-300".to_string()
+            };
+            CweFilterOption {
+                id: cid,
+                short_name,
+                description,
+                url,
+                count,
+                is_selected,
+                toggle_target,
+                chip_class,
+                light_chip_class,
+            }
+        })
+        .collect();
+
+    let selected_cwe_label = if selected_cwe == "ALL" {
+        "All CWEs".to_string()
+    } else if selected_cwe == "UNSPECIFIED" {
+        "Uncategorized".to_string()
+    } else if let Some(def) = cwe::lookup_cwe(&selected_cwe) {
+        format!("{} ({})", selected_cwe, def.name)
+    } else {
+        selected_cwe.clone()
+    };
 
     let mut counts = [0usize; 4]; // Critical, High, Medium, Low
     for v in all_vulns {
@@ -481,6 +986,12 @@ fn build_results_template(
                 "low" => "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
                 _ => "bg-slate-500/15 text-slate-400 border-slate-500/30",
             };
+            let light_severity_badge_class = match v.severity.to_ascii_lowercase().as_str() {
+                "critical" | "high" => "bg-rose-50 text-rose-800 border-rose-200",
+                "medium" => "bg-amber-50 text-amber-800 border-amber-200",
+                "low" => "bg-emerald-50 text-emerald-800 border-emerald-200",
+                _ => "bg-slate-100 text-slate-700 border-slate-300",
+            };
             let disp = v.disposition.unwrap_or(FindingDisposition::Probable);
             let disposition_badge_class = match disp {
                 FindingDisposition::Confirmed => "text-rose-300 border-rose-500/30 bg-rose-500/10",
@@ -492,6 +1003,12 @@ fn build_results_template(
                 }
                 FindingDisposition::Suppressed => "text-slate-400 border-slate-700 bg-slate-900",
             };
+            let light_disposition_badge_class = match disp {
+                FindingDisposition::Confirmed => "text-rose-800 border-rose-200 bg-rose-50",
+                FindingDisposition::Probable => "text-amber-800 border-amber-200 bg-amber-50",
+                FindingDisposition::Informational => "text-cyan-800 border-cyan-200 bg-cyan-50",
+                FindingDisposition::Suppressed => "text-slate-600 border-slate-300 bg-slate-100",
+            };
             let first_attack = v.attack_mapping.as_ref().and_then(|list| list.first());
             let attack_label = first_attack.map(|m| format!("{} · {}", m.technique_id, m.tactic));
             let attack_url = first_attack.map(|m| m.reference_url.clone());
@@ -501,19 +1018,56 @@ fn build_results_template(
                 .map(|s| s.flow_steps.clone())
                 .unwrap_or_default();
 
+            let resolved_cwe = v
+                .cwe_id
+                .as_deref()
+                .map(|c| c.trim())
+                .filter(|c| !c.is_empty())
+                .and_then(cwe::lookup_cwe);
+            let cwe_name = resolved_cwe.map(|d| d.name.to_string()).or_else(|| {
+                v.cwe_id
+                    .as_deref()
+                    .map(|c| format!("MITRE Weakness {}", c.trim()))
+            });
+            let cwe_description = resolved_cwe
+                .map(|d| d.description.to_string())
+                .or_else(|| {
+                    v.cwe_id.as_deref().map(|c| {
+                        format!(
+                            "Common Weakness Enumeration {} classification. Refer to the MITRE CWE entry for canonical examples and remediation patterns.",
+                            c.trim()
+                        )
+                    })
+                });
+            let cwe_url = v
+                .cwe_url
+                .clone()
+                .or_else(|| resolved_cwe.map(|d| d.url.to_string()))
+                .or_else(|| {
+                    v.cwe_id
+                        .as_deref()
+                        .and_then(|c| c.trim().strip_prefix("CWE-"))
+                        .filter(|digits| !digits.is_empty() && digits.chars().all(|ch| ch.is_ascii_digit()))
+                        .map(|digits| format!("https://cwe.mitre.org/data/definitions/{}.html", digits))
+                });
+
             VulnerabilityView {
                 severity: v.severity.clone(),
                 severity_badge_class,
+                light_severity_badge_class,
                 confidence_pct: Some(finding_confidence_pct(v, result.confidence_score)),
                 highlighted_type: highlight_matches_html(&v.vuln_type, search_query),
                 highlighted_description: highlight_matches_html(&v.description, search_query),
                 highlighted_fix: highlight_matches_html(&v.fix_suggestion, search_query),
                 line_number: v.line_number,
                 cwe_id: v.cwe_id.clone(),
-                cwe_url: v.cwe_url.clone(),
+                cwe_name,
+                cwe_description,
+                cwe_url,
                 rule_id: v.rule_id.clone(),
                 disposition_label: disp.as_label().to_string(),
                 disposition_badge_class,
+                light_disposition_badge_class,
                 attack_label,
                 attack_url,
                 evidence: v.evidence.clone(),
@@ -523,8 +1077,10 @@ fn build_results_template(
         })
         .collect();
 
-    let is_filtered =
-        selected_severity != "ALL" || min_confidence > 0 || !search_query.trim().is_empty();
+    let is_filtered = selected_severity != "ALL"
+        || selected_cwe != "ALL"
+        || min_confidence > 0
+        || !search_query.trim().is_empty();
     let filtered_vuln_count = filtered_vulns.len();
     let filtered_count_label = if is_filtered {
         format!("{}/{}", filtered_vuln_count, total_vuln_count)
@@ -541,6 +1097,12 @@ fn build_results_template(
         "medium" => "bg-amber-950/40 border-amber-500/40 text-amber-300",
         "low" => "bg-emerald-950/40 border-emerald-500/40 text-emerald-300",
         _ => "bg-slate-900 border-slate-700 text-slate-300",
+    };
+    let light_risk_banner_class = match risk_level.to_ascii_lowercase().as_str() {
+        "high" | "critical" => "bg-rose-50 border-rose-200 text-rose-900",
+        "medium" => "bg-amber-50 border-amber-200 text-amber-900",
+        "low" => "bg-emerald-50 border-emerald-200 text-emerald-900",
+        _ => "bg-slate-50 border-slate-200 text-slate-800",
     };
 
     let confidence_presets = vec![
@@ -569,6 +1131,7 @@ fn build_results_template(
     let raw_json_pretty = serde_json::to_string_pretty(result).unwrap_or_else(|_| "{}".to_string());
     let raw_json_compact = serde_json::to_string(result).unwrap_or_else(|_| "{}".to_string());
     let static_findings = result.static_findings.clone().unwrap_or_default();
+    let (session_risk_points, current_risk_score) = compute_session_risk_score(all_vulns);
 
     ResultsTemplate {
         error_message: None,
@@ -577,6 +1140,7 @@ fn build_results_template(
         should_record_history,
         risk_level,
         risk_banner_class: risk_banner_class.to_string(),
+        light_risk_banner_class: light_risk_banner_class.to_string(),
         risk_explanation: result.risk_explanation.clone(),
         confidence_pct: result
             .confidence_score
@@ -587,6 +1151,8 @@ fn build_results_template(
         filtered_count_label,
         confidence_qualified_count,
         total_risk_points,
+        session_risk_points,
+        current_risk_score,
         max_chart_count,
         provider: result
             .provider
@@ -601,14 +1167,20 @@ fn build_results_template(
         parser_warnings: result.parser_warnings.clone().unwrap_or_default(),
         selected_severity: selected_severity.to_string(),
         selected_severity_label: selected_severity_label.to_string(),
+        selected_cwe: selected_cwe.clone(),
+        selected_cwe_label,
+        selected_cwe_encoded: percent_encode(&selected_cwe),
         min_confidence,
         search_query: search_query.to_string(),
         search_query_encoded: percent_encode(search_query),
         active_tab: active_tab.to_string(),
         is_filtered,
+        cwe_options,
         static_findings_count: static_findings.len(),
         static_findings,
         chart_bars,
+        heatmap,
+        heatmap_json,
         confidence_presets,
         filtered_vulns,
         raw_json_escaped: raw_json_pretty.clone(),
@@ -665,6 +1237,83 @@ async fn static_htmx_js() -> impl IntoResponse {
             "application/javascript; charset=utf-8",
         )],
         HTMX_JS,
+    )
+}
+
+async fn static_firebase_client_js() -> impl IntoResponse {
+    (
+        [(
+            header::CONTENT_TYPE,
+            "application/javascript; charset=utf-8",
+        )],
+        FIREBASE_CLIENT_JS,
+    )
+}
+
+async fn static_risk_heatmap_3d_js() -> impl IntoResponse {
+    (
+        [(
+            header::CONTENT_TYPE,
+            "application/javascript; charset=utf-8",
+        )],
+        RISK_HEATMAP_3D_JS,
+    )
+}
+
+async fn static_risk_trendline_js() -> impl IntoResponse {
+    (
+        [(
+            header::CONTENT_TYPE,
+            "application/javascript; charset=utf-8",
+        )],
+        RISK_TRENDLINE_JS,
+    )
+}
+
+async fn firebase_config_json_handler() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "application/json; charset=utf-8")],
+        FIREBASE_CONFIG_JSON,
+    )
+}
+
+async fn favicon_ico_handler() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "image/x-icon"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        FAVICON_ICO,
+    )
+}
+
+async fn static_logo_png_handler() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        LOGO_PNG,
+    )
+}
+
+async fn static_favicon_32_handler() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        FAVICON_32_PNG,
+    )
+}
+
+async fn static_apple_touch_icon_handler() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        APPLE_TOUCH_ICON_PNG,
     )
 }
 
@@ -870,8 +1519,20 @@ async fn htmx_analyze_handler(
         return Html(html).into_response();
     }
 
-    let audit_id = state.store_audit(form.code, result.clone()).await;
-    let tpl = build_results_template(audit_id, &result, "ALL", 0, "", "cards", true);
+    let audit_id = state.store_audit(form.code.clone(), result.clone()).await;
+    let tpl = build_results_template(
+        audit_id,
+        &result,
+        ResultsRenderParams {
+            code: &form.code,
+            selected_severity: "ALL",
+            selected_cwe: "ALL",
+            min_confidence: 0,
+            search_query: "",
+            active_tab: "cards",
+            should_record_history: true,
+        },
+    );
     Html(tpl.render().unwrap_or_default()).into_response()
 }
 
@@ -904,8 +1565,22 @@ async fn htmx_restore_handler(
         }
     };
 
-    let audit_id = state.store_audit(form.code, parsed_result.clone()).await;
-    let tpl = build_results_template(audit_id, &parsed_result, "ALL", 0, "", "cards", false);
+    let audit_id = state
+        .store_audit(form.code.clone(), parsed_result.clone())
+        .await;
+    let tpl = build_results_template(
+        audit_id,
+        &parsed_result,
+        ResultsRenderParams {
+            code: &form.code,
+            selected_severity: "ALL",
+            selected_cwe: "ALL",
+            min_confidence: 0,
+            search_query: "",
+            active_tab: "cards",
+            should_record_history: false,
+        },
+    );
     Html(tpl.render().unwrap_or_default()).into_response()
 }
 
@@ -914,10 +1589,12 @@ async fn htmx_classic_analyze_handler(
     Form(form): Form<HtmxAnalyzeForm>,
 ) -> impl IntoResponse {
     if form.code.trim().is_empty() {
-        return Html(
-            r#"<pre class="bg-rose-50 p-4 rounded-lg font-mono text-xs border border-rose-300 text-rose-700">Error: Please provide some source code to analyze.</pre>"#,
-        )
-        .into_response();
+        let html = ClassicResultsTemplate {
+            r: ResultsTemplate::error("Please provide some source code to analyze.".to_string()),
+        }
+        .render()
+        .unwrap_or_default();
+        return Html(html).into_response();
     }
 
     let result = analyze_code_with_context(
@@ -927,14 +1604,118 @@ async fn htmx_classic_analyze_handler(
         form.file_path.as_deref().filter(|s| !s.trim().is_empty()),
     )
     .await;
-    let raw_json_pretty =
-        serde_json::to_string_pretty(&result).unwrap_or_else(|_| "{}".to_string());
-    let audit_id = state.store_audit(form.code, result).await;
+    if result.status == "analysis_error" {
+        let msg = result
+            .message
+            .unwrap_or_else(|| "Failed to analyze code".to_string());
+        let html = ClassicResultsTemplate {
+            r: ResultsTemplate::error(msg),
+        }
+        .render()
+        .unwrap_or_default();
+        return Html(html).into_response();
+    }
 
-    let tpl = ClassicResultsTemplate {
+    let audit_id = state.store_audit(form.code.clone(), result.clone()).await;
+    let r = build_results_template(
         audit_id,
-        raw_json_pretty,
+        &result,
+        ResultsRenderParams {
+            code: &form.code,
+            selected_severity: "ALL",
+            selected_cwe: "ALL",
+            min_confidence: 0,
+            search_query: "",
+            active_tab: "cards",
+            should_record_history: true,
+        },
+    );
+    let tpl = ClassicResultsTemplate { r };
+    Html(tpl.render().unwrap_or_default()).into_response()
+}
+
+async fn htmx_classic_restore_handler(
+    State(state): State<AppState>,
+    Form(form): Form<HtmxRestoreForm>,
+) -> impl IntoResponse {
+    if form.code.trim().is_empty() {
+        let html = ClassicResultsTemplate {
+            r: ResultsTemplate::error("Saved scan contains empty source code.".to_string()),
+        }
+        .render()
+        .unwrap_or_default();
+        return Html(html).into_response();
+    }
+
+    let parsed_result: AnalysisResponse = match serde_json::from_str(&form.result_json) {
+        Ok(res) => res,
+        Err(_) => {
+            let html = ClassicResultsTemplate {
+                r: ResultsTemplate::error(
+                    "Could not restore saved scan report: malformed payload.".to_string(),
+                ),
+            }
+            .render()
+            .unwrap_or_default();
+            return Html(html).into_response();
+        }
     };
+
+    let audit_id = state
+        .store_audit(form.code.clone(), parsed_result.clone())
+        .await;
+    let r = build_results_template(
+        audit_id,
+        &parsed_result,
+        ResultsRenderParams {
+            code: &form.code,
+            selected_severity: "ALL",
+            selected_cwe: "ALL",
+            min_confidence: 0,
+            search_query: "",
+            active_tab: "cards",
+            should_record_history: false,
+        },
+    );
+    let tpl = ClassicResultsTemplate { r };
+    Html(tpl.render().unwrap_or_default()).into_response()
+}
+
+async fn htmx_classic_filter_handler(
+    State(state): State<AppState>,
+    Query(params): Query<FilterQuery>,
+) -> impl IntoResponse {
+    let Some(cached) = state.get_audit(&params.audit_id).await else {
+        let html = ClassicResultsTemplate {
+            r: ResultsTemplate::error(
+                "Audit session expired. Please run the security audit again.".to_string(),
+            ),
+        }
+        .render()
+        .unwrap_or_default();
+        return Html(html).into_response();
+    };
+
+    let severity = params.severity.as_deref().unwrap_or("ALL");
+    let cwe = params.cwe.as_deref().unwrap_or("ALL");
+    let min_conf = params.min_confidence.unwrap_or(0).clamp(0, 100);
+    let q = params.q.as_deref().unwrap_or("");
+    let tab = params.tab.as_deref().unwrap_or("cards");
+
+    let r = build_results_template(
+        cached.audit_id,
+        &cached.result,
+        ResultsRenderParams {
+            code: &cached.code,
+            selected_severity: severity,
+            selected_cwe: cwe,
+            min_confidence: min_conf,
+            search_query: q,
+            active_tab: tab,
+            should_record_history: false,
+        },
+    );
+    let tpl = ClassicResultsTemplate { r };
     Html(tpl.render().unwrap_or_default()).into_response()
 }
 
@@ -958,10 +1739,35 @@ async fn htmx_preset_handler(Path(id): Path<String>) -> impl IntoResponse {
     Html(tpl.render().unwrap_or_default())
 }
 
+async fn api_preset_handler(Path(id): Path<String>) -> Response {
+    let Some(preset) = find_preset_by_id(&id) else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Unknown preset snippet" })),
+        )
+            .into_response();
+    };
+    let editor_lang = if preset.language == "ai-security" {
+        "python"
+    } else {
+        preset.language
+    };
+    Json(json!({
+        "id": preset.id,
+        "name": preset.name,
+        "language": editor_lang,
+        "file_path": language_filename_for_slug(preset.language),
+        "description": preset.description,
+        "code": preset.code,
+    }))
+    .into_response()
+}
+
 #[derive(Deserialize)]
 struct FilterQuery {
     audit_id: String,
     severity: Option<String>,
+    cwe: Option<String>,
     min_confidence: Option<i64>,
     q: Option<String>,
     tab: Option<String>,
@@ -982,6 +1788,7 @@ async fn htmx_filter_handler(
     };
 
     let severity = params.severity.as_deref().unwrap_or("ALL");
+    let cwe = params.cwe.as_deref().unwrap_or("ALL");
     let min_conf = params.min_confidence.unwrap_or(0).clamp(0, 100);
     let q = params.q.as_deref().unwrap_or("");
     let tab = params.tab.as_deref().unwrap_or("cards");
@@ -989,11 +1796,15 @@ async fn htmx_filter_handler(
     let tpl = build_results_template(
         cached.audit_id,
         &cached.result,
-        severity,
-        min_conf,
-        q,
-        tab,
-        false,
+        ResultsRenderParams {
+            code: &cached.code,
+            selected_severity: severity,
+            selected_cwe: cwe,
+            min_confidence: min_conf,
+            search_query: q,
+            active_tab: tab,
+            should_record_history: false,
+        },
     );
     Html(tpl.render().unwrap_or_default())
 }
@@ -1002,6 +1813,7 @@ async fn htmx_filter_handler(
 struct ExportQuery {
     audit_id: String,
     severity: Option<String>,
+    cwe: Option<String>,
     min_confidence: Option<i64>,
     q: Option<String>,
     scope: Option<String>,
@@ -1022,6 +1834,7 @@ async fn export_handler(
 
     let all_vulns = cached.result.vulnerabilities.clone().unwrap_or_default();
     let severity = params.severity.as_deref().unwrap_or("ALL");
+    let cwe = params.cwe.as_deref().unwrap_or("ALL");
     let min_conf = params.min_confidence.unwrap_or(0).clamp(0, 100);
     let q = params.q.as_deref().unwrap_or("");
     let scope = params.scope.as_deref().unwrap_or("filtered");
@@ -1033,6 +1846,7 @@ async fn export_handler(
             &all_vulns,
             cached.result.confidence_score,
             severity,
+            cwe,
             min_conf,
             q,
         );
@@ -1043,6 +1857,10 @@ async fn export_handler(
     if scope != "all" {
         if severity != "ALL" {
             active_filters.push(format!("{} Severity", severity));
+        }
+        let norm_cwe = normalize_cwe_filter(cwe);
+        if norm_cwe != "ALL" {
+            active_filters.push(format!("CWE: {}", norm_cwe));
         }
         if !q.trim().is_empty() {
             active_filters.push(format!("Keyword: \"{}\"", q.trim()));
@@ -1169,8 +1987,22 @@ async fn main() {
 
     let app = Router::new()
         .route("/", get(index_handler))
+        .route("/favicon.ico", get(favicon_ico_handler))
         .route("/static/app.css", get(static_app_css))
         .route("/static/htmx.min.js", get(static_htmx_js))
+        .route("/static/firebase-client.js", get(static_firebase_client_js))
+        .route("/static/risk-heatmap-3d.js", get(static_risk_heatmap_3d_js))
+        .route("/static/risk-trendline.js", get(static_risk_trendline_js))
+        .route("/static/logo.png", get(static_logo_png_handler))
+        .route("/static/favicon-32.png", get(static_favicon_32_handler))
+        .route(
+            "/static/apple-touch-icon.png",
+            get(static_apple_touch_icon_handler),
+        )
+        .route(
+            "/firebase-applet-config.json",
+            get(firebase_config_json_handler),
+        )
         .route("/api/health", get(health_handler))
         .route("/api/capabilities", get(capabilities_handler))
         .route("/api/analyze", post(api_analyze_handler))
@@ -1179,7 +2011,10 @@ async fn main() {
         .route("/htmx/analyze", post(htmx_analyze_handler))
         .route("/htmx/restore", post(htmx_restore_handler))
         .route("/htmx/classic-analyze", post(htmx_classic_analyze_handler))
+        .route("/htmx/classic-filter", get(htmx_classic_filter_handler))
+        .route("/htmx/classic-restore", post(htmx_classic_restore_handler))
         .route("/htmx/preset/:id", get(htmx_preset_handler))
+        .route("/api/preset/:id", get(api_preset_handler))
         .route("/htmx/filter", get(htmx_filter_handler))
         .route("/api/export/:format", get(export_handler))
         .route(
@@ -1280,11 +2115,15 @@ mod tests {
         let tpl = build_results_template(
             cached.audit_id,
             &cached.result,
-            "ALL",
-            0,
-            "",
-            "cards",
-            false,
+            ResultsRenderParams {
+                code: &cached.code,
+                selected_severity: "ALL",
+                selected_cwe: "ALL",
+                min_confidence: 0,
+                search_query: "",
+                active_tab: "cards",
+                should_record_history: false,
+            },
         );
         assert!(!tpl.should_record_history);
         let html = tpl.render().expect("template renders");
@@ -1398,6 +2237,7 @@ mod tests {
             sample.vulnerabilities.as_deref().unwrap(),
             sample.confidence_score,
             "CRITICAL_HIGH",
+            "ALL",
             0,
             "",
         );
@@ -1411,6 +2251,7 @@ mod tests {
             sample.vulnerabilities.as_deref().unwrap(),
             sample.confidence_score,
             "Critical",
+            "ALL",
             0,
             "",
         );
@@ -1420,16 +2261,322 @@ mod tests {
         let tpl = build_results_template(
             "audit_99".to_string(),
             &sample,
-            "CRITICAL_HIGH",
-            0,
-            "",
-            "cards",
-            false,
+            ResultsRenderParams {
+                code: "line1\nline2\nline3\nline4\n",
+                selected_severity: "CRITICAL_HIGH",
+                selected_cwe: "ALL",
+                min_confidence: 0,
+                search_query: "",
+                active_tab: "cards",
+                should_record_history: false,
+            },
         );
         let html = tpl.render().expect("template renders");
         assert!(html.contains("id=\"severity-filter\""));
         assert!(html.contains("value=\"CRITICAL_HIGH\" selected"));
         assert!(html.contains("Critical &amp; High Severity"));
         assert!(html.contains("(2 of 4 shown)"));
+    }
+
+    #[test]
+    fn cwe_filter_groups_and_filters_findings_cleanly() {
+        let make_cwe_vuln = |sev: &str, cwe: &str, line: usize| Vulnerability {
+            vuln_type: format!("{}_finding", cwe.to_ascii_lowercase()),
+            severity: sev.to_string(),
+            line_number: line,
+            description: format!("{} risk", cwe),
+            fix_suggestion: "Remediate".to_string(),
+            confidence_score: Some(0.92),
+            rule_id: None,
+            name: None,
+            category: None,
+            cwe_id: Some(cwe.to_string()),
+            cwe_url: None,
+            attack_mapping: None,
+            disposition: Some(FindingDisposition::Confirmed),
+            file_path: None,
+            column_number: None,
+            end_line: None,
+            evidence: None,
+            source_to_sink: None,
+            attack_scenario: None,
+            impact: None,
+            safe_code_example: None,
+            references: None,
+            limitations: None,
+        };
+
+        let sample = AnalysisResponse {
+            status: "success".to_string(),
+            risk_level: Some("High".to_string()),
+            vulnerabilities: Some(vec![
+                make_cwe_vuln("Critical", "CWE-89", 10),
+                make_cwe_vuln("High", "CWE-89", 15),
+                make_cwe_vuln("High", "CWE-78", 22),
+                make_cwe_vuln("Medium", "CWE-327", 30),
+            ]),
+            confidence_score: Some(0.92),
+            provider: Some("Test Engine".to_string()),
+            static_findings_count: Some(4),
+            static_findings: None,
+            language: Some("Python".to_string()),
+            message: None,
+            note: None,
+            summary: None,
+            risk_explanation: None,
+            capabilities: None,
+            advisory_status: None,
+            registry_version: None,
+            suppressed_count: None,
+            parser_warnings: None,
+        };
+
+        let (sqli_only, qualified) = filter_vulnerabilities(
+            sample.vulnerabilities.as_deref().unwrap(),
+            sample.confidence_score,
+            "ALL",
+            "cwe-89",
+            0,
+            "",
+        );
+        assert_eq!(qualified, 4);
+        assert_eq!(sqli_only.len(), 2);
+        assert!(sqli_only
+            .iter()
+            .all(|v| v.cwe_id.as_deref() == Some("CWE-89")));
+
+        let (crit_sqli, _) = filter_vulnerabilities(
+            sample.vulnerabilities.as_deref().unwrap(),
+            sample.confidence_score,
+            "Critical",
+            "CWE-89",
+            0,
+            "",
+        );
+        assert_eq!(crit_sqli.len(), 1);
+        assert_eq!(crit_sqli[0].line_number, 10);
+
+        let tpl = build_results_template(
+            "audit_cwe".to_string(),
+            &sample,
+            ResultsRenderParams {
+                code: &(1..=35)
+                    .map(|n| format!("line_{}", n))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+                selected_severity: "ALL",
+                selected_cwe: "CWE-89",
+                min_confidence: 0,
+                search_query: "",
+                active_tab: "cards",
+                should_record_history: false,
+            },
+        );
+        assert_eq!(tpl.cwe_options.len(), 3);
+        assert_eq!(tpl.cwe_options[0].id, "CWE-78");
+        assert_eq!(tpl.cwe_options[1].id, "CWE-89");
+        assert_eq!(tpl.cwe_options[1].count, 2);
+        assert_eq!(tpl.heatmap.total_code_lines, 35);
+        assert_eq!(tpl.heatmap.hotspot_line, Some(10));
+
+        let html = tpl.render().expect("template renders");
+        assert!(html.contains("id=\"cwe-filter\""));
+        assert!(html.contains("value=\"CWE-89\" selected"));
+        assert!(html.contains("(2 of 4 shown)"));
+        assert!(html.contains("Code Line Risk Heatmap"));
+    }
+
+    #[tokio::test]
+    async fn classic_view_supports_structured_findings_filtering_restore_and_presets() {
+        let state = AppState {
+            http_client: reqwest::Client::new(),
+            audits: Arc::new(RwLock::new(VecDeque::with_capacity(MAX_CACHED_AUDITS))),
+            next_id: Arc::new(AtomicU64::new(1)),
+        };
+
+        let sample_code = "import hashlib\ndef f(cursor, u, expr):\n    cursor.execute(\"SELECT * FROM users WHERE id=\" + u)\n    eval(expr)\n    return hashlib.md5(u.encode()).hexdigest()\n";
+        let resp = htmx_classic_analyze_handler(
+            State(state.clone()),
+            Form(HtmxAnalyzeForm {
+                code: sample_code.to_string(),
+                language: Some("python".to_string()),
+                file_path: Some("audit_app.py".to_string()),
+            }),
+        )
+        .await
+        .into_response();
+        assert_eq!(resp.status(), StatusCode::OK);
+
+        let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .expect("read body");
+        let html = String::from_utf8_lossy(&body_bytes);
+        assert!(html.contains("id=\"results-root\""));
+        assert!(html.contains("data-record-history=\"1\""));
+        assert!(html.contains("id=\"classic-severity-filter\""));
+        assert!(html.contains("id=\"classic-cwe-filter\""));
+        assert!(html.contains("CWE Reference Legend"));
+        assert!(html.contains("data-cwe-trigger"));
+        assert!(html.contains("SQL Injection"));
+        assert!(html.contains("Raw JSON"));
+
+        let cached = state.get_audit("audit_1").await.expect("cached audit_1");
+        let filter_resp = htmx_classic_filter_handler(
+            State(state.clone()),
+            Query(FilterQuery {
+                audit_id: "audit_1".to_string(),
+                severity: Some("CRITICAL_HIGH".to_string()),
+                cwe: Some("CWE-89".to_string()),
+                min_confidence: Some(0),
+                q: None,
+                tab: Some("cards".to_string()),
+            }),
+        )
+        .await
+        .into_response();
+        assert_eq!(filter_resp.status(), StatusCode::OK);
+        let filtered_bytes = axum::body::to_bytes(filter_resp.into_body(), usize::MAX)
+            .await
+            .expect("read filtered");
+        let filtered_html = String::from_utf8_lossy(&filtered_bytes);
+        assert!(filtered_html.contains("value=\"CWE-89\" selected"));
+        assert!(filtered_html.contains("value=\"CRITICAL_HIGH\" selected"));
+
+        let restore_payload = serde_json::to_string(&cached.result).expect("serialize");
+        let restore_resp = htmx_classic_restore_handler(
+            State(state),
+            Form(HtmxRestoreForm {
+                code: sample_code.to_string(),
+                result_json: restore_payload,
+            }),
+        )
+        .await
+        .into_response();
+        assert_eq!(restore_resp.status(), StatusCode::OK);
+        let restore_bytes = axum::body::to_bytes(restore_resp.into_body(), usize::MAX)
+            .await
+            .expect("read restored");
+        let restore_html = String::from_utf8_lossy(&restore_bytes);
+        assert!(restore_html.contains("data-record-history=\"0\""));
+
+        let preset_resp = api_preset_handler(Path("sql-injection".to_string())).await;
+        assert_eq!(preset_resp.status(), StatusCode::OK);
+    }
+
+    #[test]
+    fn line_heatmap_aggregates_adaptive_buckets_hotspots_and_file_level_findings() {
+        let make_vuln = |sev: &str, vtype: &str, line: usize| Vulnerability {
+            vuln_type: vtype.to_string(),
+            severity: sev.to_string(),
+            line_number: line,
+            description: "desc".to_string(),
+            fix_suggestion: "fix".to_string(),
+            confidence_score: Some(0.9),
+            rule_id: None,
+            name: None,
+            category: None,
+            cwe_id: None,
+            cwe_url: None,
+            attack_mapping: None,
+            disposition: Some(FindingDisposition::Confirmed),
+            file_path: None,
+            column_number: None,
+            end_line: None,
+            evidence: None,
+            source_to_sink: None,
+            attack_scenario: None,
+            impact: None,
+            safe_code_example: None,
+            references: None,
+            limitations: None,
+        };
+
+        let large_code = (1..=120)
+            .map(|i| format!("let line_{} = {};", i, i))
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        let vulns = vec![
+            make_vuln("Critical", "SQL Injection", 85),
+            make_vuln("High", "Command Injection", 85),
+            make_vuln("Medium", "Weak Hash", 12),
+            make_vuln("Low", "Missing Security Header", 0),
+        ];
+
+        let (summary, payload_json) = build_line_heatmap(&large_code, &vulns);
+        assert_eq!(summary.total_code_lines, 120);
+        assert_eq!(summary.mid_line, 60);
+        assert_eq!(summary.buckets.len(), 48);
+        assert_eq!(summary.affected_lines_count, 2);
+        assert_eq!(summary.file_level_count, 1);
+        assert_eq!(summary.hotspot_line, Some(85));
+        assert_eq!(summary.hotspot_score, 7);
+        assert_eq!(summary.hotspot_range_label, "Line 85");
+        assert!(payload_json.contains("\"hotspot_line\":85"));
+
+        let hotspot_bucket = summary
+            .buckets
+            .iter()
+            .find(|b| 85 >= b.start_line && 85 <= b.end_line)
+            .expect("bucket covering line 85");
+        assert_eq!(hotspot_bucket.critical_count, 1);
+        assert_eq!(hotspot_bucket.high_count, 1);
+        assert_eq!(hotspot_bucket.dominant_severity, "Critical");
+        assert_eq!(hotspot_bucket.heat_intensity, 100);
+
+        let (clean_summary, _) = build_line_heatmap("a\nb\nc", &[]);
+        assert_eq!(clean_summary.total_code_lines, 3);
+        assert_eq!(clean_summary.buckets.len(), 3);
+        assert_eq!(clean_summary.affected_lines_count, 0);
+        assert_eq!(clean_summary.hotspot_line, None);
+        assert_eq!(clean_summary.hotspot_range_label, "None");
+    }
+
+    #[test]
+    fn session_risk_score_scales_monotonically_and_excludes_suppressed() {
+        let make_v = |sev: &str, disp: FindingDisposition| Vulnerability {
+            vuln_type: "Test".to_string(),
+            severity: sev.to_string(),
+            line_number: 1,
+            description: "d".to_string(),
+            fix_suggestion: "f".to_string(),
+            confidence_score: Some(0.9),
+            rule_id: None,
+            name: None,
+            category: None,
+            cwe_id: None,
+            cwe_url: None,
+            attack_mapping: None,
+            disposition: Some(disp),
+            file_path: None,
+            column_number: None,
+            end_line: None,
+            evidence: None,
+            source_to_sink: None,
+            attack_scenario: None,
+            impact: None,
+            safe_code_example: None,
+            references: None,
+            limitations: None,
+        };
+
+        assert_eq!(compute_session_risk_score(&[]), (0, 0));
+
+        let suppressed_only = vec![make_v("Critical", FindingDisposition::Suppressed)];
+        assert_eq!(compute_session_risk_score(&suppressed_only), (0, 0));
+
+        let one_med = vec![make_v("Medium", FindingDisposition::Confirmed)];
+        let (pts_med, score_med) = compute_session_risk_score(&one_med);
+        assert_eq!(pts_med, 2);
+        assert!(score_med > 0 && score_med < 25);
+
+        let high_and_crit = vec![
+            make_v("Critical", FindingDisposition::Confirmed),
+            make_v("High", FindingDisposition::Confirmed),
+            make_v("Critical", FindingDisposition::Suppressed),
+        ];
+        let (pts_hc, score_hc) = compute_session_risk_score(&high_and_crit);
+        assert_eq!(pts_hc, 7);
+        assert!(score_hc > score_med && score_hc <= 100);
     }
 }

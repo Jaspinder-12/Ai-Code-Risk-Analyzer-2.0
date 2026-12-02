@@ -15,8 +15,8 @@ This guide describes how to set up, develop, test, and contribute to the **AI Co
 ## 2. Quick Start
 
 ```bash
-git clone https://github.com/Jaspinder-12/AI-Code-Risk-Analyzer.git
-cd AI-Code-Risk-Analyzer
+git clone https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0.git
+cd Ai-Code-Risk-Analyzer-2.0
 cp .env.example .env
 # Set GEMINI_API_KEY="your-actual-api-key" in .env
 cargo test
