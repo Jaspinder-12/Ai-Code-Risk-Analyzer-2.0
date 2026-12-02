@@ -65,9 +65,10 @@ Browser (HTMX + Tailwind + Line-Numbered Editor + Local History Drawer)
 git clone https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0.git
 cd Ai-Code-Risk-Analyzer-2.0
 
-# 2. Configure environment variables
+# 2. Configure environment variables (optional Firebase config uses .env FIREBASE_* or firebase-applet-config.json)
 cp .env.example .env
 # Edit .env and set GEMINI_API_KEY="your_api_key_here"
+# Optional for cloud history sync: cp firebase-applet-config.example.json firebase-applet-config.json
 
 # 3. Run unit tests
 cargo test
@@ -76,6 +77,8 @@ cargo test
 cargo run --release
 ```
 Open `http://localhost:3000` in your browser.
+
+> **Contributing via Fork**: Always fork the repository and open a Pull Request from a clean branch. Compiled binaries (`bin/`), `.env`, and `firebase-applet-config.json` are gitignored and enforced by CI secret hygiene checks.
 
 ---
 

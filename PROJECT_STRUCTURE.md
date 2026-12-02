@@ -6,12 +6,13 @@
 Ai-Code-Risk-Analyzer-2.0/
 ├── .editorconfig                    # Universal IDE formatting configuration
 ├── .env.example                     # Environment variable template (PORT, GEMINI_API_KEY, RUST_LOG)
-├── .gitignore                       # Ignores target/, .env*, *.zip, *.bundle, *.patch
+├── .gitignore                       # Ignores target/, bin/, .env*, firebase-applet-config.json, *.zip, *.bundle, *.patch
 ├── Cargo.toml                       # Rust crate manifest and dependencies
 ├── Cargo.lock                       # Deterministic Rust dependency lockfile
 ├── CHANGELOG.md                     # Semantic versioned release history
 ├── Dockerfile                       # Multi-stage Rust release build -> Debian slim runner
 ├── docker-compose.yml               # Container orchestration on port 3000
+├── firebase-applet-config.example.json # Non-secret template for optional Firebase client config
 ├── LICENSE                          # MIT License
 ├── PROJECT_STRUCTURE.md             # This architecture layout document
 ├── README.md                        # Developer setup, architecture, and API guide
@@ -21,6 +22,7 @@ Ai-Code-Risk-Analyzer-2.0/
 ├── skills.md                        # Formal functional specifications for all core modules
 │
 ├── .github/workflows/ci.yml         # Rust CI pipeline (rustfmt, clippy, cargo test, build)
+├── .github/workflows/secret-hygiene.yml # CI check blocking leaked keys, config files, and binaries
 │
 ├── docs/
 │   ├── architecture-decisions.md    # Architecture Decision Records (ADRs)

@@ -419,30 +419,32 @@
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col">
       <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
         <div>
-          <h3 class="font-semibold text-white text-sm">Upload Offline Rust Bundle to GitHub</h3>
-          <p class="text-xs text-slate-400">Step-by-step methods to push or open a Pull Request</p>
+          <h3 class="font-semibold text-white text-sm">Upload Offline Rust Bundle via Fork</h3>
+          <p class="text-xs text-slate-400">Clean fork &amp; Pull Request workflow (excludes secrets and binaries)</p>
         </div>
         <button type="button" onclick="closeUploadModal()" class="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-slate-800 transition cursor-pointer">✕</button>
       </div>
 
       <div class="p-6 overflow-y-auto space-y-4 text-xs text-slate-300">
         <div class="p-3 bg-cyan-950/30 border border-cyan-800/40 rounded-xl text-cyan-200">
-          <strong>Offline ZIP Ready:</strong> Download the complete full-stack Rust archive below and upload via GitHub Web Drag &amp; Drop or local Git CLI.
+          <strong>Clean Source ZIP Ready:</strong> Local configs (<code class="px-1 py-0.5 bg-slate-900 rounded">.env</code>, <code class="px-1 py-0.5 bg-slate-900 rounded">firebase-applet-config.json</code>) and compiled binaries (<code class="px-1 py-0.5 bg-slate-900 rounded">bin/</code>) are excluded automatically.
         </div>
 
         <ol class="space-y-2.5 list-decimal list-inside">
-          <li>Download <a href="/api/download-project-zip" download="ai-code-risk-analyzer.zip" class="text-cyan-400 underline font-semibold">ai-code-risk-analyzer.zip</a> and extract it locally.</li>
-          <li>Open <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0" target="_blank" rel="noopener noreferrer" class="text-cyan-400 underline font-mono">github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0</a>.</li>
-          <li>Click <strong>Add file &rarr; Upload files</strong> (or run <code class="px-1 py-0.5 bg-slate-800 rounded text-cyan-300">cargo run --release</code> locally).</li>
+          <li>Fork <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0" target="_blank" rel="noopener noreferrer" class="text-cyan-400 underline font-mono">github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0</a> to your GitHub account.</li>
+          <li>Download and extract <a href="/api/download-project-zip" download="ai-code-risk-analyzer.zip" class="text-cyan-400 underline font-semibold">ai-code-risk-analyzer.zip</a> locally.</li>
+          <li>Push from a clean branch on your fork and open a Pull Request (never commit <code class="px-1 py-0.5 bg-slate-800 rounded text-cyan-300">bin/</code> or runtime key files).</li>
         </ol>
 
         <div>
-          <div class="font-semibold text-white mb-1">Or open a Pull Request via Git CLI:</div>
-          <pre class="p-3 bg-slate-950 rounded-lg border border-slate-800 font-mono text-[11px] text-cyan-300 overflow-x-auto">git checkout -b feature/rust-fullstack-migration
+          <div class="font-semibold text-white mb-1">Clean Fork &amp; Pull Request via Git CLI:</div>
+          <pre class="p-3 bg-slate-950 rounded-lg border border-slate-800 font-mono text-[11px] text-cyan-300 overflow-x-auto">gh repo fork Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --clone
+cd Ai-Code-Risk-Analyzer-2.0
+git checkout --orphan clean-sync
 git add .
-git commit -m "feat: convert full-stack project to Rust (Axum + Askama/HTMX)"
-git push -u origin feature/rust-fullstack-migration
-gh pr create --title "feat: convert full-stack project to Rust" --fill</pre>
+git commit -m "chore: clean source sync without binaries or secrets"
+git push -u origin clean-sync
+gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
         </div>
       </div>
 

@@ -1,9 +1,11 @@
-# Rust Build Artifacts
+# Rust Build Artifacts & Compiled Binaries
 /target/
+/bin/
+bin/
 **/*.rs.bk
 *.pdb
 
-# Environment and Secret Files
+# Environment and Secret / Runtime Config Files
 .env
 .env.local
 .env.development.local
@@ -12,6 +14,9 @@
 .env*.local
 .env*
 !.env.example
+firebase-applet-config.json
+firebase-applet-config*.json
+!firebase-applet-config.example.json
 
 # Generated Distribution Bundles
 *.zip

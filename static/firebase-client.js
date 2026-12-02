@@ -287,9 +287,23 @@ export async function initFirebaseClient() {
   try {
     const resp = await fetch('/firebase-applet-config.json', { cache: 'no-store' });
     if (!resp.ok) {
-      throw new Error('Could not load firebase-applet-config.json');
+      firebaseConfig = null;
+      notifyCloudState();
+      return;
     }
-    firebaseConfig = await resp.json();
+    const parsed = await resp.json();
+    if (
+      !parsed ||
+      !parsed.apiKey ||
+      !parsed.projectId ||
+      parsed.projectId === 'remixed-project-id' ||
+      parsed.projectId === 'YOUR_FIREBASE_PROJECT_ID'
+    ) {
+      firebaseConfig = null;
+      notifyCloudState();
+      return;
+    }
+    firebaseConfig = parsed;
     app = initializeApp(firebaseConfig);
     db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
     auth = getAuth(app);

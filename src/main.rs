@@ -56,7 +56,7 @@ const HTMX_JS: &str = include_str!("../static/htmx.min.js");
 const FIREBASE_CLIENT_JS: &str = include_str!("../static/firebase-client.js");
 const RISK_HEATMAP_3D_JS: &str = include_str!("../static/risk-heatmap-3d.js");
 const RISK_TRENDLINE_JS: &str = include_str!("../static/risk-trendline.js");
-const FIREBASE_CONFIG_JSON: &str = include_str!("../firebase-applet-config.json");
+const FIREBASE_RUNTIME_CONFIG_FILE: &str = "firebase-applet-config.json";
 const LOGO_PNG: &[u8] = include_bytes!("../static/logo.png");
 const FAVICON_32_PNG: &[u8] = include_bytes!("../static/favicon-32.png");
 const APPLE_TOUCH_ICON_PNG: &[u8] = include_bytes!("../static/apple-touch-icon.png");
@@ -1270,11 +1270,92 @@ async fn static_risk_trendline_js() -> impl IntoResponse {
     )
 }
 
-async fn firebase_config_json_handler() -> impl IntoResponse {
-    (
-        [(header::CONTENT_TYPE, "application/json; charset=utf-8")],
-        FIREBASE_CONFIG_JSON,
-    )
+fn is_valid_firebase_field(val: &str, placeholders: &[&str]) -> bool {
+    let trimmed = val.trim();
+    !trimmed.is_empty() && !placeholders.iter().any(|p| trimmed.eq_ignore_ascii_case(p))
+}
+
+fn build_firebase_config_from_env() -> Option<String> {
+    let env_non_empty = |key: &str| -> Option<String> {
+        std::env::var(key)
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
+
+    let project_id = env_non_empty("FIREBASE_PROJECT_ID").filter(|v| {
+        is_valid_firebase_field(v, &["YOUR_FIREBASE_PROJECT_ID", "remixed-project-id"])
+    })?;
+    let api_key = env_non_empty("FIREBASE_API_KEY").filter(|v| {
+        is_valid_firebase_field(v, &["YOUR_FIREBASE_API_KEY", "MY_FIREBASE_API_KEY"])
+    })?;
+
+    let payload = json!({
+        "projectId": project_id,
+        "appId": env_non_empty("FIREBASE_APP_ID").unwrap_or_default(),
+        "apiKey": api_key,
+        "authDomain": env_non_empty("FIREBASE_AUTH_DOMAIN")
+            .unwrap_or_else(|| format!("{}.firebaseapp.com", project_id)),
+        "firestoreDatabaseId": env_non_empty("FIREBASE_FIRESTORE_DATABASE_ID").unwrap_or_default(),
+        "storageBucket": env_non_empty("FIREBASE_STORAGE_BUCKET")
+            .unwrap_or_else(|| format!("{}.firebasestorage.app", project_id)),
+        "messagingSenderId": env_non_empty("FIREBASE_MESSAGING_SENDER_ID").unwrap_or_default(),
+        "measurementId": env_non_empty("FIREBASE_MEASUREMENT_ID").unwrap_or_default(),
+        "oAuthClientId": env_non_empty("FIREBASE_OAUTH_CLIENT_ID").unwrap_or_default(),
+        "recaptchaSiteKey": env_non_empty("FIREBASE_RECAPTCHA_SITE_KEY").unwrap_or_default(),
+    });
+
+    serde_json::to_string(&payload).ok()
+}
+
+fn validate_firebase_config_json(raw: &str) -> Option<String> {
+    let parsed: serde_json::Value = serde_json::from_str(raw).ok()?;
+    let obj = parsed.as_object()?;
+    let project_id = obj.get("projectId")?.as_str()?;
+    let api_key = obj.get("apiKey")?.as_str()?;
+    if !is_valid_firebase_field(
+        project_id,
+        &["YOUR_FIREBASE_PROJECT_ID", "remixed-project-id"],
+    ) || !is_valid_firebase_field(api_key, &["YOUR_FIREBASE_API_KEY", "MY_FIREBASE_API_KEY"])
+    {
+        return None;
+    }
+    serde_json::to_string(&parsed).ok()
+}
+
+fn resolve_firebase_config_json() -> Option<String> {
+    if let Some(from_env) = build_firebase_config_from_env() {
+        return Some(from_env);
+    }
+    let path = std::path::Path::new(FIREBASE_RUNTIME_CONFIG_FILE);
+    if let Ok(raw) = std::fs::read_to_string(path) {
+        return validate_firebase_config_json(&raw);
+    }
+    None
+}
+
+async fn firebase_config_json_handler() -> Response {
+    match resolve_firebase_config_json() {
+        Some(json_str) => (
+            StatusCode::OK,
+            [
+                (header::CONTENT_TYPE, "application/json; charset=utf-8"),
+                (header::CACHE_CONTROL, "no-store"),
+            ],
+            json_str,
+        )
+            .into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            [
+                (header::CONTENT_TYPE, "application/json; charset=utf-8"),
+                (header::CACHE_CONTROL, "no-store"),
+            ],
+            r#"{"configured":false,"error":"Firebase client configuration is not configured."}"#
+                .to_string(),
+        )
+            .into_response(),
+    }
 }
 
 async fn favicon_ico_handler() -> impl IntoResponse {
@@ -2578,5 +2659,18 @@ mod tests {
         let (pts_hc, score_hc) = compute_session_risk_score(&high_and_crit);
         assert_eq!(pts_hc, 7);
         assert!(score_hc > score_med && score_hc <= 100);
+    }
+
+    #[test]
+    fn runtime_firebase_config_rejects_placeholders_and_accepts_valid_json() {
+        let placeholder =
+            r#"{"projectId":"YOUR_FIREBASE_PROJECT_ID","apiKey":"YOUR_FIREBASE_API_KEY"}"#;
+        assert!(validate_firebase_config_json(placeholder).is_none());
+
+        let remixed = r#"{"projectId":"remixed-project-id","apiKey":"example-key"}"#;
+        assert!(validate_firebase_config_json(remixed).is_none());
+
+        let valid = r#"{"projectId":"demo-project","apiKey":"public-browser-key-123"}"#;
+        assert!(validate_firebase_config_json(valid).is_some());
     }
 }

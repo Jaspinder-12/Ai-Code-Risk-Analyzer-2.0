@@ -15,13 +15,16 @@ This guide describes how to set up, develop, test, and contribute to the **AI Co
 ## 2. Quick Start
 
 ```bash
-git clone https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0.git
+gh repo fork Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --clone
 cd Ai-Code-Risk-Analyzer-2.0
 cp .env.example .env
 # Set GEMINI_API_KEY="your-actual-api-key" in .env
+# Optional cloud sync: set FIREBASE_* in .env or copy firebase-applet-config.example.json -> firebase-applet-config.json
 cargo test
 cargo run --release
 ```
+
+> Never commit `.env`, `firebase-applet-config.json`, or compiled binaries under `bin/`. Always push clean branches to your fork and open a Pull Request.
 
 Open `http://localhost:3000` in your browser.
 

@@ -23,6 +23,7 @@ const INCLUDE_FILES: &[&str] = &[
     "skills.md",
     ".github/workflows/ci.yml",
     ".github/workflows/rust-ci.yml",
+    ".github/workflows/secret-hygiene.yml",
     "docs/architecture-decisions.md",
     "docs/development.md",
     "docs/security.md",
@@ -66,41 +67,44 @@ const INCLUDE_FILES: &[&str] = &[
     "public/favicon.ico",
     "static/app.css",
     "static/input.css",
+    "firebase-applet-config.example.json",
     "firebase-blueprint.json",
     "firestore.rules",
     "eslint.config.mjs",
-    "ai-code-risk-analyzer.bundle",
-    "ai-code-risk-analyzer.patch",
 ];
 
-const HOW_TO_UPLOAD_MD: &str = r#"# AI Code Risk Analyzer (Full-Stack Rust) - Offline Bundle Instructions
+const HOW_TO_UPLOAD_MD: &str = r#"# AI Code Risk Analyzer (Full-Stack Rust) - Clean Fork & Upload Guide
 
-This archive contains the complete full-stack Rust source code (Axum + Askama + HTMX), architecture documentation, Docker configuration, and Git assets for **AI Code Risk Analyzer (AICodeRisk)**.
+This archive contains only clean, secret-free source code, templates, docs, and CI checks for **AI Code Risk Analyzer (AICodeRisk)**. Compiled binaries (`bin/`), `.env`, and `firebase-applet-config.json` are excluded by `.gitignore` and never packaged in this ZIP.
 
 ## Quick Start (Local Rust)
 ```bash
 cp .env.example .env
-# Add your GEMINI_API_KEY in .env
+# Add your GEMINI_API_KEY in .env (and optional FIREBASE_* vars, or copy firebase-applet-config.example.json -> firebase-applet-config.json)
 cargo run --release
 ```
 Open http://localhost:3000 in your browser.
 
-## Method 1: Manual Upload to GitHub via Browser
-1. Extract this `.zip` archive to your computer.
-2. Open https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0
-3. Click **Add file** -> **Upload files**.
-4. Drag and drop all extracted files and folders and commit to `main`.
-
-## Method 2: Push via Local Git Terminal
+## Recommended Method: Upload via Clean GitHub Fork & Pull Request
+1. Fork `https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0` to your GitHub account.
+2. Extract this `.zip` archive into a clean directory (do NOT copy `.env`, `firebase-applet-config.json`, or `bin/`).
+3. Initialize a clean history without old binaries or leaked keys and push to your fork:
 ```bash
 cd Ai-Code-Risk-Analyzer-2.0
 git init
-git remote add origin https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0.git
-git checkout -b main
+git checkout -b chore/clean-fork-sync
+git remote add fork https://github.com/<YOUR_GITHUB_USER>/Ai-Code-Risk-Analyzer-2.0.git
+git status   # verify bin/, .env, and firebase-applet-config.json are NOT listed
 git add .
-git commit -m "feat: full-stack Rust conversion with Axum and Askama/HTMX"
-git push -u origin main --force
+git commit -m "chore: clean source release without binaries or secrets"
+git push -u fork chore/clean-fork-sync
+gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --head <YOUR_GITHUB_USER>:chore/clean-fork-sync --title "chore: clean source release" --fill
 ```
+
+## Scrubbing an Existing Fork or Upstream History
+If an earlier commit exposed an API key or compiled binary:
+1. Rotate/delete the exposed key in Google Cloud Console and restrict the replacement key to allowed HTTP referrers and Firebase APIs only.
+2. Push a clean orphan branch (or rewrite history with `git filter-repo`) that removes `firebase-applet-config.json` and `bin/`, then close the GitHub Secret Scanning alert as rotated/revoked.
 "#;
 
 pub fn generate_project_zip_buffer() -> Result<Vec<u8>, String> {
@@ -131,4 +135,22 @@ pub fn generate_project_zip_buffer() -> Result<Vec<u8>, String> {
     }
 
     Ok(cursor.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::INCLUDE_FILES;
+
+    #[test]
+    fn bundle_excludes_secrets_binaries_and_git_snapshots() {
+        assert!(!INCLUDE_FILES.contains(&"firebase-applet-config.json"));
+        assert!(!INCLUDE_FILES.contains(&".env"));
+        assert!(!INCLUDE_FILES.contains(&"ai-code-risk-analyzer.bundle"));
+        assert!(!INCLUDE_FILES.contains(&"ai-code-risk-analyzer.patch"));
+        assert!(!INCLUDE_FILES.iter().any(|p| p.starts_with("bin/")));
+
+        assert!(INCLUDE_FILES.contains(&"firebase-applet-config.example.json"));
+        assert!(INCLUDE_FILES.contains(&".env.example"));
+        assert!(INCLUDE_FILES.contains(&".github/workflows/secret-hygiene.yml"));
+    }
 }
