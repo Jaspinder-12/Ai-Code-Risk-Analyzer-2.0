@@ -72,6 +72,12 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function randomIdSuffix(length = 5): string {
+  const buf = new Uint32Array(2);
+  globalThis.crypto.getRandomValues(buf);
+  return (buf[0].toString(36).padStart(7, '0') + buf[1].toString(36).padStart(7, '0')).slice(0, length);
+}
+
 export function computeRiskMetrics(result?: TrendAnalysisResultLike | null): {
   riskScore: number;
   riskPoints: number;
@@ -199,7 +205,7 @@ export function recordSession(input: {
   }
 
   const entry: TrendSessionEntry = {
-    id: 'trend_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+    id: 'trend_' + Date.now() + '_' + randomIdSuffix(5),
     historyId: input.historyId,
     source: 'local',
     timestamp: nowIso,
@@ -471,7 +477,7 @@ function renderTrendContainer(
   const pointStrokeBg = isLight ? '#ffffff' : '#0f172a';
   const chartSurfaceBg = isLight ? 'bg-slate-50 border-slate-200' : 'bg-slate-950/70 border-slate-800/80';
   const gradId =
-    'trend-grad-' + (isLight ? 'light' : 'dark') + '-' + Math.random().toString(36).slice(2, 7);
+    'trend-grad-' + (isLight ? 'light' : 'dark') + '-' + randomIdSuffix(5);
 
   let gridSvg = '';
   for (const tick of [100, 75, 50, 25, 0]) {

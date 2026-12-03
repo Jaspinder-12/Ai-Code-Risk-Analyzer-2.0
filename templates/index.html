@@ -819,9 +819,9 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       const cid = btn.getAttribute('data-cwe-id') || '';
       const cname = btn.getAttribute('data-cwe-name') || '';
       const cdesc = btn.getAttribute('data-cwe-desc') || '';
-      const curl = btn.getAttribute('data-cwe-url') || '';
+      const curl = safeHttpUrl(btn.getAttribute('data-cwe-url') || '');
       const ccount = Number(btn.getAttribute('data-cwe-count') || '0');
-      const filterUrl = btn.getAttribute('data-cwe-filter-url') || '';
+      const filterUrl = safeSameOriginPath(btn.getAttribute('data-cwe-filter-url') || '', '/htmx/');
       const findingNoun = ccount === 1 ? 'finding' : 'findings';
 
       btn.setAttribute('aria-expanded', 'true');
@@ -862,12 +862,47 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       if (menu) menu.classList.toggle('hidden');
     }
 
+    const ALLOWED_EXPORT_FORMATS = Object.freeze({
+      pdf: '/api/export/pdf',
+      csv: '/api/export/csv',
+      zip: '/api/export/zip',
+      json: '/api/export/json',
+    });
+
+    function safeExportHref(rawFormat, rawBaseQuery, scope) {
+      const fmtKey = String(rawFormat || '').trim().toLowerCase();
+      const basePath = Object.prototype.hasOwnProperty.call(ALLOWED_EXPORT_FORMATS, fmtKey)
+        ? ALLOWED_EXPORT_FORMATS[fmtKey]
+        : null;
+      if (!basePath) return null;
+
+      const safeScope = scope === 'all' ? 'all' : 'filtered';
+      const incoming = new URLSearchParams(String(rawBaseQuery || ''));
+      const sanitized = new URLSearchParams();
+      for (const key of ['audit_id', 'severity', 'cwe', 'min_confidence', 'q']) {
+        const val = incoming.get(key);
+        if (val !== null) sanitized.set(key, val);
+      }
+      sanitized.set('scope', safeScope);
+
+      try {
+        const resolved = new URL(basePath + '?' + sanitized.toString(), window.location.origin);
+        if (resolved.origin !== window.location.origin || !resolved.pathname.startsWith('/api/export/')) {
+          return null;
+        }
+        return resolved.pathname + resolved.search;
+      } catch (_) {
+        return null;
+      }
+    }
+
     function setExportScope(btn, scope) {
       const menu = btn.closest('.export-menu');
       if (!menu) return;
+      const safeScope = scope === 'all' ? 'all' : 'filtered';
       const isClassicLight = Boolean(btn.closest('#classic-results'));
       menu.querySelectorAll('[data-scope-btn]').forEach(el => {
-        const active = el.getAttribute('data-scope-btn') === scope;
+        const active = el.getAttribute('data-scope-btn') === safeScope;
         if (isClassicLight) {
           el.className = active
             ? 'px-2 py-1 rounded text-left bg-cyan-50 text-cyan-800 font-semibold border border-cyan-300 cursor-pointer'
@@ -880,10 +915,12 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       });
       const linksBox = menu.querySelector('[data-export-links]');
       if (!linksBox) return;
-      const base = linksBox.getAttribute('data-base-query');
+      const base = linksBox.getAttribute('data-base-query') || '';
       linksBox.querySelectorAll('a[data-format]').forEach(a => {
-        const fmt = a.getAttribute('data-format');
-        a.href = '/api/export/' + fmt + '?' + base + '&scope=' + scope;
+        const safeUrl = safeExportHref(a.getAttribute('data-format'), base, safeScope);
+        if (safeUrl) {
+          a.setAttribute('href', safeUrl);
+        }
       });
     }
 
@@ -906,6 +943,48 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    function cryptoRandomSuffix(length = 5) {
+      const buf = new Uint32Array(2);
+      globalThis.crypto.getRandomValues(buf);
+      return (buf[0].toString(36).padStart(7, '0') + buf[1].toString(36).padStart(7, '0')).slice(0, length);
+    }
+
+    function safeHttpUrl(rawUrl) {
+      if (typeof rawUrl !== 'string' || !rawUrl.trim()) return '';
+      try {
+        const parsed = new URL(rawUrl.trim(), window.location.origin);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          return parsed.href;
+        }
+      } catch (_) {}
+      return '';
+    }
+
+    function safeSameOriginPath(rawPath, requiredPrefix) {
+      if (typeof rawPath !== 'string' || !rawPath.trim()) return '';
+      try {
+        const parsed = new URL(rawPath.trim(), window.location.origin);
+        if (parsed.origin === window.location.origin && (!requiredPrefix || parsed.pathname.startsWith(requiredPrefix))) {
+          return parsed.pathname + parsed.search;
+        }
+      } catch (_) {}
+      return '';
+    }
+
+    function safeNoticeLinkUrl(rawUrl) {
+      if (typeof rawUrl !== 'string' || !rawUrl.trim()) return '';
+      try {
+        const parsed = new URL(rawUrl.trim(), window.location.origin);
+        if (parsed.origin === window.location.origin) {
+          return parsed.pathname + parsed.search + parsed.hash;
+        }
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          return parsed.href;
+        }
+      } catch (_) {}
+      return '';
     }
 
     function readScanHistory() {
@@ -959,11 +1038,13 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       const linkEl = document.getElementById('workbench-notice-link');
       if (!banner || !textEl || !linkEl) return;
       textEl.textContent = message || '';
-      if (linkUrl && linkLabel) {
-        linkEl.href = linkUrl;
+      const safeHref = safeNoticeLinkUrl(linkUrl);
+      if (safeHref && linkLabel) {
+        linkEl.setAttribute('href', safeHref);
         linkEl.textContent = linkLabel;
         linkEl.classList.remove('hidden');
       } else {
+        linkEl.setAttribute('href', '#');
         linkEl.classList.add('hidden');
       }
       banner.classList.remove('hidden');
@@ -988,10 +1069,11 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
         return;
       }
       const displayName = escapeHtml(user.displayName || user.email || 'Account');
+      const safePhotoUrl = safeHttpUrl(user.photoURL || '');
       box.innerHTML =
         '<div class="flex items-center gap-2 bg-slate-800/80 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs">' +
-          (user.photoURL
-            ? '<img src="' + escapeHtml(user.photoURL) + '" alt="" class="w-4 h-4 rounded shrink-0" referrerpolicy="no-referrer" />'
+          (safePhotoUrl
+            ? '<img src="' + escapeHtml(safePhotoUrl) + '" alt="" class="w-4 h-4 rounded shrink-0" referrerpolicy="no-referrer" />'
             : '') +
           '<span class="text-slate-200 font-medium whitespace-nowrap">' + displayName + '</span>' +
           '<span class="text-[10px] font-mono text-emerald-400">Cloud Sync</span>' +
@@ -1033,19 +1115,15 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       const lineLabel = entry.lineCount === 1 ? '1 line' : entry.lineCount + ' lines';
       const timeText = formatHistoryTime(entry.timestamp);
       const langLabel = entry.language ? String(entry.language) : 'Code';
-      const clickHandler = isCloud
-        ? 'restoreCloudHistoryEntry(\'' + escapeHtml(entry.id) + '\')'
-        : 'restoreHistoryEntry(\'' + escapeHtml(entry.id) + '\')';
-      const removeHandler = isCloud
-        ? 'removeCloudHistoryEntry(\'' + escapeHtml(entry.id) + '\')'
-        : 'removeHistoryEntry(\'' + escapeHtml(entry.id) + '\')';
+      const sourceKind = isCloud ? 'cloud' : 'local';
+      const escapedEntryId = escapeHtml(entry.id || '');
       const sourceBadge = isCloud
         ? '<span class="text-[10px] font-mono text-emerald-400">Cloud</span>'
         : '<span class="text-[10px] font-mono text-slate-500">Local</span>';
 
       return (
         '<div class="rounded-xl border transition ' + cardBorder + ' flex items-stretch overflow-hidden">' +
-          '<button type="button" onclick="' + clickHandler + '" class="flex-1 min-w-0 p-3 text-left cursor-pointer focus:outline-none">' +
+          '<button type="button" data-history-action="restore" data-history-source="' + sourceKind + '" data-history-id="' + escapedEntryId + '" class="flex-1 min-w-0 p-3 text-left cursor-pointer focus:outline-none">' +
             '<div class="flex items-center justify-between gap-2 mb-1">' +
               '<span class="text-xs font-semibold ' + riskColor + '">' + escapeHtml(risk) + ' Risk</span>' +
               '<div class="flex items-center gap-2">' +
@@ -1060,7 +1138,7 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
             '<div class="text-xs font-mono text-slate-200 history-truncate">' + escapeHtml(entry.codePreview) + '</div>' +
             '<div class="text-[11px] text-slate-500 font-mono tabular-nums mt-1">' + escapeHtml(lineLabel) + '</div>' +
           '</button>' +
-          '<button type="button" onclick="' + removeHandler + '" title="Remove saved scan" aria-label="Remove saved scan" class="px-2.5 text-slate-500 hover:text-rose-300 hover:bg-slate-800/70 border-l border-slate-800/80 transition cursor-pointer shrink-0 flex items-center">&#x2715;</button>' +
+          '<button type="button" data-history-action="remove" data-history-source="' + sourceKind + '" data-history-id="' + escapedEntryId + '" title="Remove saved scan" aria-label="Remove saved scan" class="px-2.5 text-slate-500 hover:text-rose-300 hover:bg-slate-800/70 border-l border-slate-800/80 transition cursor-pointer shrink-0 flex items-center">&#x2715;</button>' +
         '</div>'
       );
     }
@@ -1108,7 +1186,7 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       const confPct = typeof result.confidence_score === 'number'
         ? Math.round(result.confidence_score * 100)
         : 0;
-      const entryId = 'hist_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const entryId = 'hist_' + Date.now() + '_' + cryptoRandomSuffix(5);
       const entry = {
         id: entryId,
         timestamp: new Date().toISOString(),
@@ -1340,6 +1418,24 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
     });
 
     document.addEventListener('DOMContentLoaded', function() {
+      const historyListEl = document.getElementById('history-list');
+      if (historyListEl) {
+        historyListEl.addEventListener('click', function(event) {
+          const actionEl = event.target.closest('[data-history-action]');
+          if (!actionEl) return;
+          const action = actionEl.getAttribute('data-history-action');
+          const source = actionEl.getAttribute('data-history-source');
+          const entryId = actionEl.getAttribute('data-history-id') || '';
+          if (!entryId) return;
+          if (action === 'restore') {
+            if (source === 'cloud') restoreCloudHistoryEntry(entryId);
+            else restoreHistoryEntry(entryId);
+          } else if (action === 'remove') {
+            if (source === 'cloud') removeCloudHistoryEntry(entryId);
+            else removeHistoryEntry(entryId);
+          }
+        });
+      }
       updateHistoryBadge();
       refreshRiskTrendline();
     });

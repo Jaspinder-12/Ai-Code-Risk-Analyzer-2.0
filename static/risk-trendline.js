@@ -52,6 +52,11 @@
   function escapeHtml(str) {
     return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
+  function randomIdSuffix(length = 5) {
+    const buf = new Uint32Array(2);
+    globalThis.crypto.getRandomValues(buf);
+    return (buf[0].toString(36).padStart(7, "0") + buf[1].toString(36).padStart(7, "0")).slice(0, length);
+  }
   function computeRiskMetrics(result) {
     let critical = 0;
     let high = 0;
@@ -150,7 +155,7 @@
       }
     }
     const entry = {
-      id: "trend_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+      id: "trend_" + Date.now() + "_" + randomIdSuffix(5),
       historyId: input.historyId,
       source: "local",
       timestamp: nowIso,
@@ -349,7 +354,7 @@
     const valueLabelColor = isLight ? "#0f172a" : "#e2e8f0";
     const pointStrokeBg = isLight ? "#ffffff" : "#0f172a";
     const chartSurfaceBg = isLight ? "bg-slate-50 border-slate-200" : "bg-slate-950/70 border-slate-800/80";
-    const gradId = "trend-grad-" + (isLight ? "light" : "dark") + "-" + Math.random().toString(36).slice(2, 7);
+    const gradId = "trend-grad-" + (isLight ? "light" : "dark") + "-" + randomIdSuffix(5);
     let gridSvg = "";
     for (const tick of [100, 75, 50, 25, 0]) {
       const gy = yForScore(tick).toFixed(1);

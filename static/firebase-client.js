@@ -40,6 +40,12 @@ let profileEnsuredUid = null;
 let unsubscribeScans = null;
 let cloudScans = [];
 
+function randomIdSuffix(length = 6) {
+  const buf = new Uint32Array(2);
+  globalThis.crypto.getRandomValues(buf);
+  return (buf[0].toString(36).padStart(7, '0') + buf[1].toString(36).padStart(7, '0')).slice(0, length);
+}
+
 function handleFirestoreError(error, operationType, path) {
   const errMsg = error instanceof Error ? error.message : String(error);
   const errInfo = {
@@ -359,7 +365,7 @@ window.saveScanToFirestore = async function saveScanToFirestore(code, result, me
   try {
     await ensureUserProfile(currentUser);
     const uid = currentUser.uid;
-    const scanId = 'scan_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    const scanId = 'scan_' + Date.now() + '_' + randomIdSuffix(6);
     const scanPath = `users/${uid}/scans/${scanId}`;
     const trimmedCode = clampString(code, 50000);
     if (!trimmedCode) return false;
