@@ -7,6 +7,9 @@ Ai-Code-Risk-Analyzer-2.0/
 ├── .editorconfig                    # Universal IDE formatting configuration
 ├── .env.example                     # Environment variable template (PORT, GEMINI_API_KEY, RUST_LOG)
 ├── .gitignore                       # Ignores target/, bin/, .env*, firebase-applet-config.json, *.zip, *.bundle, *.patch
+├── .gitleaks.toml                   # Gitleaks rules allowlisting only deterministic SAST test fixtures
+├── .pre-commit-config.yaml          # Pre-commit framework configuration for Gitleaks
+├── .githooks/pre-commit             # Local Git pre-commit hook blocking staged secrets and binaries
 ├── Cargo.toml                       # Rust crate manifest and dependencies
 ├── Cargo.lock                       # Deterministic Rust dependency lockfile
 ├── CHANGELOG.md                     # Semantic versioned release history

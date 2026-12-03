@@ -2,6 +2,7 @@ mod ai_security;
 mod analyzer;
 mod attack_mapping;
 mod bundle;
+mod config;
 mod configuration_scanner;
 mod cwe;
 mod dependencies;
@@ -56,7 +57,7 @@ const HTMX_JS: &str = include_str!("../static/htmx.min.js");
 const FIREBASE_CLIENT_JS: &str = include_str!("../static/firebase-client.js");
 const RISK_HEATMAP_3D_JS: &str = include_str!("../static/risk-heatmap-3d.js");
 const RISK_TRENDLINE_JS: &str = include_str!("../static/risk-trendline.js");
-const FIREBASE_RUNTIME_CONFIG_FILE: &str = "firebase-applet-config.json";
+const FIREBASE_RUNTIME_CONFIG_FILE: &str = config::FIREBASE_RUNTIME_CONFIG_FILE;
 const LOGO_PNG: &[u8] = include_bytes!("../static/logo.png");
 const FAVICON_32_PNG: &[u8] = include_bytes!("../static/favicon-32.png");
 const APPLE_TOUCH_ICON_PNG: &[u8] = include_bytes!("../static/apple-touch-icon.png");
@@ -1270,68 +1271,25 @@ async fn static_risk_trendline_js() -> impl IntoResponse {
     )
 }
 
-fn is_valid_firebase_field(val: &str, placeholders: &[&str]) -> bool {
-    let trimmed = val.trim();
-    !trimmed.is_empty() && !placeholders.iter().any(|p| trimmed.eq_ignore_ascii_case(p))
-}
-
-fn build_firebase_config_from_env() -> Option<String> {
-    let env_non_empty = |key: &str| -> Option<String> {
-        std::env::var(key)
-            .ok()
-            .map(|v| v.trim().to_string())
-            .filter(|v| !v.is_empty())
-    };
-
-    let project_id = env_non_empty("FIREBASE_PROJECT_ID").filter(|v| {
-        is_valid_firebase_field(v, &["YOUR_FIREBASE_PROJECT_ID", "remixed-project-id"])
-    })?;
-    let api_key = env_non_empty("FIREBASE_API_KEY").filter(|v| {
-        is_valid_firebase_field(v, &["YOUR_FIREBASE_API_KEY", "MY_FIREBASE_API_KEY"])
-    })?;
-
-    let payload = json!({
-        "projectId": project_id,
-        "appId": env_non_empty("FIREBASE_APP_ID").unwrap_or_default(),
-        "apiKey": api_key,
-        "authDomain": env_non_empty("FIREBASE_AUTH_DOMAIN")
-            .unwrap_or_else(|| format!("{}.firebaseapp.com", project_id)),
-        "firestoreDatabaseId": env_non_empty("FIREBASE_FIRESTORE_DATABASE_ID").unwrap_or_default(),
-        "storageBucket": env_non_empty("FIREBASE_STORAGE_BUCKET")
-            .unwrap_or_else(|| format!("{}.firebasestorage.app", project_id)),
-        "messagingSenderId": env_non_empty("FIREBASE_MESSAGING_SENDER_ID").unwrap_or_default(),
-        "measurementId": env_non_empty("FIREBASE_MEASUREMENT_ID").unwrap_or_default(),
-        "oAuthClientId": env_non_empty("FIREBASE_OAUTH_CLIENT_ID").unwrap_or_default(),
-        "recaptchaSiteKey": env_non_empty("FIREBASE_RECAPTCHA_SITE_KEY").unwrap_or_default(),
-    });
-
-    serde_json::to_string(&payload).ok()
-}
-
-fn validate_firebase_config_json(raw: &str) -> Option<String> {
-    let parsed: serde_json::Value = serde_json::from_str(raw).ok()?;
-    let obj = parsed.as_object()?;
-    let project_id = obj.get("projectId")?.as_str()?;
-    let api_key = obj.get("apiKey")?.as_str()?;
-    if !is_valid_firebase_field(
-        project_id,
-        &["YOUR_FIREBASE_PROJECT_ID", "remixed-project-id"],
-    ) || !is_valid_firebase_field(api_key, &["YOUR_FIREBASE_API_KEY", "MY_FIREBASE_API_KEY"])
-    {
-        return None;
+fn clean_env_value(raw: &str) -> Option<String> {
+    let cleaned = raw
+        .trim()
+        .trim_matches(|c| c == '"' || c == '\'')
+        .trim()
+        .to_string();
+    if cleaned.is_empty() {
+        None
+    } else {
+        Some(cleaned)
     }
-    serde_json::to_string(&parsed).ok()
+}
+
+fn clean_env_var(key: &str) -> Option<String> {
+    std::env::var(key).ok().and_then(|v| clean_env_value(&v))
 }
 
 fn resolve_firebase_config_json() -> Option<String> {
-    if let Some(from_env) = build_firebase_config_from_env() {
-        return Some(from_env);
-    }
-    let path = std::path::Path::new(FIREBASE_RUNTIME_CONFIG_FILE);
-    if let Ok(raw) = std::fs::read_to_string(path) {
-        return validate_firebase_config_json(&raw);
-    }
-    None
+    config::resolve_client_config_json()
 }
 
 async fn firebase_config_json_handler() -> Response {
@@ -2044,9 +2002,211 @@ async fn download_project_zip_handler() -> Response {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PortResolution {
+    port: u16,
+    source: &'static str,
+    raw_invalid: Option<String>,
+}
+
+fn resolve_port_from_str(raw: Option<&str>) -> PortResolution {
+    match raw.and_then(clean_env_value) {
+        Some(val) => match val.parse::<u16>() {
+            Ok(p) if p > 0 => PortResolution {
+                port: p,
+                source: "PORT env",
+                raw_invalid: None,
+            },
+            _ => PortResolution {
+                port: 3000,
+                source: "default 3000 (invalid PORT fallback)",
+                raw_invalid: Some(val),
+            },
+        },
+        None => PortResolution {
+            port: 3000,
+            source: "default 3000 (PORT unset)",
+            raw_invalid: None,
+        },
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EnvVarStatus {
+    Present { len: usize },
+    Placeholder,
+    MissingOrEmpty,
+}
+
+impl EnvVarStatus {
+    fn label(self) -> &'static str {
+        match self {
+            EnvVarStatus::Present { .. } => "loaded",
+            EnvVarStatus::Placeholder => "placeholder",
+            EnvVarStatus::MissingOrEmpty => "missing",
+        }
+    }
+
+    fn is_loaded(self) -> bool {
+        matches!(self, EnvVarStatus::Present { .. })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct RuntimeEnvAudit {
+    gemini_api_key: EnvVarStatus,
+    firebase_project_id: EnvVarStatus,
+    firebase_api_key: EnvVarStatus,
+    firebase_app_id: EnvVarStatus,
+    firebase_firestore_database_id: EnvVarStatus,
+    firebase_messaging_sender_id: EnvVarStatus,
+    firebase_oauth_client_id: EnvVarStatus,
+    firebase_json_file_exists: bool,
+}
+
+impl RuntimeEnvAudit {
+    fn firebase_env_ready(&self) -> bool {
+        self.firebase_project_id.is_loaded() && self.firebase_api_key.is_loaded()
+    }
+
+    fn summary_line(&self) -> String {
+        format!(
+            "GEMINI_API_KEY={} FIREBASE_PROJECT_ID={} FIREBASE_API_KEY={} FIREBASE_APP_ID={} FIREBASE_FIRESTORE_DATABASE_ID={} FIREBASE_MESSAGING_SENDER_ID={} FIREBASE_OAUTH_CLIENT_ID={} firebase_json_fallback={}",
+            self.gemini_api_key.label(),
+            self.firebase_project_id.label(),
+            self.firebase_api_key.label(),
+            self.firebase_app_id.label(),
+            self.firebase_firestore_database_id.label(),
+            self.firebase_messaging_sender_id.label(),
+            self.firebase_oauth_client_id.label(),
+            self.firebase_json_file_exists,
+        )
+    }
+}
+
+fn classify_env_status(val: Option<String>, placeholders: &[&str]) -> EnvVarStatus {
+    match val {
+        None => EnvVarStatus::MissingOrEmpty,
+        Some(v) => {
+            let trimmed = v.trim();
+            if trimmed.is_empty()
+                || placeholders.iter().any(|p| trimmed.eq_ignore_ascii_case(p))
+                || trimmed.starts_with("YOUR_")
+            {
+                EnvVarStatus::Placeholder
+            } else {
+                EnvVarStatus::Present { len: trimmed.len() }
+            }
+        }
+    }
+}
+
+fn evaluate_runtime_env_audit_with<F>(
+    mut lookup: F,
+    firebase_json_file_exists: bool,
+) -> RuntimeEnvAudit
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    let gemini = lookup("GEMINI_API_KEY").or_else(|| lookup("GOOGLE_API_KEY"));
+    RuntimeEnvAudit {
+        gemini_api_key: classify_env_status(
+            gemini,
+            &["MY_GEMINI_API_KEY", "YOUR_GEMINI_API_KEY", "PLACEHOLDER"],
+        ),
+        firebase_project_id: classify_env_status(
+            lookup("FIREBASE_PROJECT_ID"),
+            &["YOUR_FIREBASE_PROJECT_ID", "remixed-project-id"],
+        ),
+        firebase_api_key: classify_env_status(
+            lookup("FIREBASE_API_KEY"),
+            &["YOUR_FIREBASE_API_KEY", "MY_FIREBASE_API_KEY"],
+        ),
+        firebase_app_id: classify_env_status(lookup("FIREBASE_APP_ID"), &["YOUR_FIREBASE_APP_ID"]),
+        firebase_firestore_database_id: classify_env_status(
+            lookup("FIREBASE_FIRESTORE_DATABASE_ID"),
+            &["YOUR_FIREBASE_FIRESTORE_DATABASE_ID"],
+        ),
+        firebase_messaging_sender_id: classify_env_status(
+            lookup("FIREBASE_MESSAGING_SENDER_ID"),
+            &["YOUR_FIREBASE_MESSAGING_SENDER_ID"],
+        ),
+        firebase_oauth_client_id: classify_env_status(
+            lookup("FIREBASE_OAUTH_CLIENT_ID"),
+            &["YOUR_FIREBASE_OAUTH_CLIENT_ID"],
+        ),
+        firebase_json_file_exists,
+    }
+}
+
+fn evaluate_runtime_env_audit() -> RuntimeEnvAudit {
+    let json_exists = std::path::Path::new(FIREBASE_RUNTIME_CONFIG_FILE).exists();
+    evaluate_runtime_env_audit_with(clean_env_var, json_exists)
+}
+
+fn log_startup_diagnostics(
+    dotenv_status: &str,
+    port_res: &PortResolution,
+    env_audit: &RuntimeEnvAudit,
+) {
+    tracing::info!(
+        dotenv = %dotenv_status,
+        port = port_res.port,
+        port_source = %port_res.source,
+        runtime_env = %env_audit.summary_line(),
+        "Startup runtime & environment diagnostics"
+    );
+
+    if let Some(ref invalid_port) = port_res.raw_invalid {
+        tracing::warn!(
+            raw_port = %invalid_port,
+            fallback_port = port_res.port,
+            "Invalid PORT environment variable value; falling back to default port"
+        );
+    }
+
+    if !env_audit.gemini_api_key.is_loaded() {
+        tracing::warn!(
+            status = %env_audit.gemini_api_key.label(),
+            "GEMINI_API_KEY / GOOGLE_API_KEY is not configured; running in deterministic Rust static analysis mode"
+        );
+    }
+
+    if !env_audit.firebase_messaging_sender_id.is_loaded() {
+        tracing::warn!(
+            status = %env_audit.firebase_messaging_sender_id.label(),
+            "FIREBASE_MESSAGING_SENDER_ID is not present at runtime; Firebase config will omit messagingSenderId"
+        );
+    } else {
+        tracing::info!("FIREBASE_MESSAGING_SENDER_ID verified at runtime");
+    }
+
+    if !env_audit.firebase_oauth_client_id.is_loaded() {
+        tracing::warn!(
+            status = %env_audit.firebase_oauth_client_id.label(),
+            "FIREBASE_OAUTH_CLIENT_ID is not present at runtime; Firebase config will omit oAuthClientId"
+        );
+    } else {
+        tracing::info!("FIREBASE_OAUTH_CLIENT_ID verified at runtime");
+    }
+
+    if !env_audit.firebase_env_ready() && !env_audit.firebase_json_file_exists {
+        tracing::warn!(
+            "Firebase runtime config unavailable (missing FIREBASE_PROJECT_ID / FIREBASE_API_KEY and no {} fallback); /firebase-applet-config.json will return 404",
+            FIREBASE_RUNTIME_CONFIG_FILE
+        );
+    }
+}
+
 #[tokio::main]
 async fn main() {
-    dotenvy::dotenv().ok();
+    let dotenv_status = match dotenvy::dotenv() {
+        Ok(path) => format!("loaded ({})", path.display()),
+        Err(dotenvy::Error::Io(err)) if err.kind() == std::io::ErrorKind::NotFound => {
+            "not found (using process environment)".to_string()
+        }
+        Err(err) => format!("failed to parse ({})", err),
+    };
 
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -2055,10 +2215,28 @@ async fn main() {
         )
         .init();
 
-    let port: u16 = std::env::var("PORT")
-        .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(3000);
+    let port_res = resolve_port_from_str(std::env::var("PORT").ok().as_deref());
+    let env_audit = evaluate_runtime_env_audit();
+    log_startup_diagnostics(&dotenv_status, &port_res, &env_audit);
+
+    match config::validate_firebase_config() {
+        Ok(validated_firebase) => {
+            tracing::info!(
+                source = %validated_firebase.source.label(),
+                project_id = %validated_firebase.project_id,
+                firestore_database_id = %validated_firebase.firestore_database_id,
+                "Firebase boot configuration validated successfully"
+            );
+            for warn in &validated_firebase.warnings {
+                tracing::warn!("{}", warn);
+            }
+        }
+        Err(err) => {
+            tracing::error!("Firebase boot configuration validation failed:\n{}", err);
+            eprintln!("\n{}\n", err);
+            std::process::exit(1);
+        }
+    }
 
     let state = AppState {
         http_client: reqwest::Client::new(),
@@ -2107,18 +2285,48 @@ async fn main() {
         .layer(TraceLayer::new_for_http())
         .with_state(state);
 
-    let addr = SocketAddr::from(([0, 0, 0, 0], port));
+    let addr = SocketAddr::from(([0, 0, 0, 0], port_res.port));
+    tracing::info!(bind_addr = %addr, "Attempting to bind Axum TCP listener");
+
+    let listener = match tokio::net::TcpListener::bind(addr).await {
+        Ok(l) => l,
+        Err(err) => {
+            let hint = match err.kind() {
+                std::io::ErrorKind::AddrInUse => format!(
+                    "Port {} is already in use by another process (for example, PORT=8080 occupied by nginx/proxy or an existing server). Retry with PORT=3000 or run ./scripts/diagnose_server.sh.",
+                    port_res.port
+                ),
+                std::io::ErrorKind::PermissionDenied => format!(
+                    "Permission denied binding to port {} (ports < 1024 or sandboxed network restrictions). Use PORT=3000 or another unprivileged port.",
+                    port_res.port
+                ),
+                std::io::ErrorKind::AddrNotAvailable => {
+                    "Local bind address 0.0.0.0 is unavailable in this network namespace.".to_string()
+                }
+                _ => "Unexpected OS socket bind failure.".to_string(),
+            };
+            tracing::error!(
+                bind_addr = %addr,
+                error = %err,
+                error_kind = ?err.kind(),
+                os_code = ?err.raw_os_error(),
+                hint = %hint,
+                "Axum server failed to bind TCP listener"
+            );
+            std::process::exit(1);
+        }
+    };
+
+    let bound_addr = listener.local_addr().unwrap_or(addr);
     tracing::info!(
         "AICodeRisk V2 Rust Security Server listening on http://{}",
-        addr
+        bound_addr
     );
 
-    let listener = tokio::net::TcpListener::bind(addr)
-        .await
-        .expect("Failed to bind port");
-    axum::serve(listener, app)
-        .await
-        .expect("Axum server exited unexpectedly");
+    if let Err(err) = axum::serve(listener, app).await {
+        tracing::error!(error = %err, "Axum server exited unexpectedly");
+        std::process::exit(1);
+    }
 }
 
 #[cfg(test)]
@@ -2663,14 +2871,89 @@ mod tests {
 
     #[test]
     fn runtime_firebase_config_rejects_placeholders_and_accepts_valid_json() {
+        let fallback_path = std::path::Path::new(FIREBASE_RUNTIME_CONFIG_FILE);
         let placeholder =
             r#"{"projectId":"YOUR_FIREBASE_PROJECT_ID","apiKey":"YOUR_FIREBASE_API_KEY"}"#;
-        assert!(validate_firebase_config_json(placeholder).is_none());
+        assert!(config::validate_firebase_config_json_str(placeholder, fallback_path).is_err());
 
         let remixed = r#"{"projectId":"remixed-project-id","apiKey":"example-key"}"#;
-        assert!(validate_firebase_config_json(remixed).is_none());
+        assert!(config::validate_firebase_config_json_str(remixed, fallback_path).is_err());
 
-        let valid = r#"{"projectId":"demo-project","apiKey":"public-browser-key-123"}"#;
-        assert!(validate_firebase_config_json(valid).is_some());
+        let synthetic_key = format!("{}{}", "AIza", "SyDemoValidFormatKey000000000000000");
+        let valid = format!(
+            r#"{{"projectId":"demo-project","apiKey":"{}","appId":"1:522896267186:web:abcdef1234567890","firestoreDatabaseId":"(default)","messagingSenderId":"522896267186"}}"#,
+            synthetic_key
+        );
+        assert!(config::validate_firebase_config_json_str(&valid, fallback_path).is_ok());
+    }
+
+    #[test]
+    fn firebase_boot_validator_rejects_stray_quotes_and_reports_exact_keys() {
+        let mut vars = std::collections::HashMap::new();
+        let quoted_key = format!("\"{}{}\"", "AIza", "SyDemoValidFormatKey000000000000000");
+        vars.insert("FIREBASE_PROJECT_ID", "demo-proj\"".to_string());
+        vars.insert("FIREBASE_API_KEY", quoted_key);
+        vars.insert(
+            "FIREBASE_APP_ID",
+            "1:522896267186:web:abcdef1234567890".to_string(),
+        );
+        vars.insert("FIREBASE_FIRESTORE_DATABASE_ID", "db-123\"".to_string());
+        vars.insert("FIREBASE_MESSAGING_SENDER_ID", "522896267186".to_string());
+
+        let err = config::validate_firebase_config_with(
+            |k| vars.get(k).cloned(),
+            None,
+            std::path::Path::new(FIREBASE_RUNTIME_CONFIG_FILE),
+        )
+        .expect_err("stray quotes must fail strict boot validation");
+
+        let rendered = err.to_string();
+        assert!(rendered.contains("FIREBASE_PROJECT_ID"));
+        assert!(rendered.contains("FIREBASE_API_KEY"));
+        assert!(rendered.contains("FIREBASE_FIRESTORE_DATABASE_ID"));
+        assert!(rendered.contains("STRAY_QUOTES"));
+    }
+
+    #[test]
+    fn resolve_port_diagnostics_handles_valid_missing_and_invalid() {
+        let missing = resolve_port_from_str(None);
+        assert_eq!(missing.port, 3000);
+        assert_eq!(missing.raw_invalid, None);
+
+        let valid = resolve_port_from_str(Some("8081"));
+        assert_eq!(valid.port, 8081);
+        assert_eq!(valid.source, "PORT env");
+
+        let zero = resolve_port_from_str(Some("0"));
+        assert_eq!(zero.port, 3000);
+        assert_eq!(zero.raw_invalid.as_deref(), Some("0"));
+
+        let bad = resolve_port_from_str(Some("not-a-port"));
+        assert_eq!(bad.port, 3000);
+        assert_eq!(bad.raw_invalid.as_deref(), Some("not-a-port"));
+    }
+
+    #[test]
+    fn runtime_env_audit_reports_firebase_messaging_and_oauth_without_leaking_secrets() {
+        let mut vars = std::collections::HashMap::new();
+        vars.insert("GEMINI_API_KEY", "secret-gemini-value-999");
+        vars.insert("FIREBASE_PROJECT_ID", "demo-project");
+        vars.insert("FIREBASE_API_KEY", "secret-firebase-key-888");
+        vars.insert("FIREBASE_MESSAGING_SENDER_ID", "522896267186");
+
+        let audit =
+            evaluate_runtime_env_audit_with(|key| vars.get(key).map(|v| (*v).to_string()), false);
+
+        assert!(audit.gemini_api_key.is_loaded());
+        assert!(audit.firebase_env_ready());
+        assert!(audit.firebase_messaging_sender_id.is_loaded());
+        assert_eq!(audit.firebase_oauth_client_id, EnvVarStatus::MissingOrEmpty);
+
+        let summary = audit.summary_line();
+        assert!(summary.contains("FIREBASE_MESSAGING_SENDER_ID=loaded"));
+        assert!(summary.contains("FIREBASE_OAUTH_CLIENT_ID=missing"));
+        assert!(!summary.contains("secret-gemini-value-999"));
+        assert!(!summary.contains("secret-firebase-key-888"));
+        assert!(!summary.contains("522896267186"));
     }
 }

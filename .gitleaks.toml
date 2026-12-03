@@ -1,0 +1,12 @@
+title = "AICodeRisk Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist deterministic SAST scanner test fixtures only"
+paths = [
+  '''^src/presets\.rs$''',
+  '''^src/secrets/mod\.rs$''',
+  '''^src/regression_tests\.rs$''',
+]

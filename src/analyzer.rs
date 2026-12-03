@@ -79,16 +79,26 @@ struct ParsedAuditVuln {
 }
 
 pub fn get_gemini_api_key() -> Option<String> {
+    let sanitize = |raw: String| -> Option<String> {
+        let cleaned = raw
+            .trim()
+            .trim_matches(|c| c == '"' || c == '\'')
+            .trim()
+            .to_string();
+        if cleaned.is_empty()
+            || cleaned == "MY_GEMINI_API_KEY"
+            || cleaned == "your_gemini_api_key_here"
+        {
+            None
+        } else {
+            Some(cleaned)
+        }
+    };
+
     std::env::var("GEMINI_API_KEY")
         .ok()
-        .filter(|s| {
-            !s.trim().is_empty() && s != "MY_GEMINI_API_KEY" && s != "your_gemini_api_key_here"
-        })
-        .or_else(|| {
-            std::env::var("GOOGLE_API_KEY")
-                .ok()
-                .filter(|s| !s.trim().is_empty())
-        })
+        .and_then(sanitize)
+        .or_else(|| std::env::var("GOOGLE_API_KEY").ok().and_then(sanitize))
 }
 
 async fn call_gemini_audit(

@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+
+staged_files="$(git diff --cached --name-only --diff-filter=ACM)"
+[ -z "$staged_files" ] && exit 0
+
+forbidden="$(printf '%s\n' "$staged_files" | grep -E '(^|/)(firebase-applet-config\.json|\.env(\..+)?|bin/|target/|.*\.bundle$|.*\.patch$)' | grep -vE '(^|/)\.env\.example$|firebase-applet-config\.example\.json$' || true)"
+if [ -n "$forbidden" ]; then
+  echo "Blocked commit: remove secret configs, env files, bundles, or compiled binaries:" >&2
+  echo "$forbidden" >&2
+  exit 1
+fi
+
+printf '%s\n' "$staged_files" | while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  case "$f" in
+    src/presets.rs|src/secrets/mod.rs|src/regression_tests.rs) continue ;;
+  esac
+  if git show ":$f" | grep -qE '(AIza[0-9A-Za-z_-]{35}|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|(AKIA|ASIA|AROA|AIDA)[0-9A-Z]{16}|sk_live_[0-9A-Za-z]{16,}|sk-proj-[0-9A-Za-z_-]{16,}|sk-ant-api03-[0-9A-Za-z_-]{16,}|-----BEGIN (RSA|EC|OPENSSH|PGP) PRIVATE KEY-----)'; then
+    echo "Blocked commit: potential credential pattern staged in $f" >&2
+    exit 1
+  fi
+done
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --config .gitleaks.toml
+fi

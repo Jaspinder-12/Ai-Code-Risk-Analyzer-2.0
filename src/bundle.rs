@@ -9,6 +9,9 @@ const INCLUDE_FILES: &[&str] = &[
     ".editorconfig",
     ".env.example",
     ".gitignore",
+    ".gitleaks.toml",
+    ".pre-commit-config.yaml",
+    ".githooks/pre-commit",
     "Cargo.toml",
     "Cargo.lock",
     "CHANGELOG.md",
@@ -21,6 +24,7 @@ const INCLUDE_FILES: &[&str] = &[
     "metadata.json",
     "package.json",
     "skills.md",
+    "scripts/diagnose_server.sh",
     ".github/workflows/ci.yml",
     ".github/workflows/rust-ci.yml",
     ".github/workflows/secret-hygiene.yml",
@@ -28,6 +32,7 @@ const INCLUDE_FILES: &[&str] = &[
     "docs/development.md",
     "docs/security.md",
     "src/main.rs",
+    "src/config.rs",
     "src/models.rs",
     "src/errors.rs",
     "src/cwe/mod.rs",
@@ -88,10 +93,11 @@ Open http://localhost:3000 in your browser.
 ## Recommended Method: Upload via Clean GitHub Fork & Pull Request
 1. Fork `https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0` to your GitHub account.
 2. Extract this `.zip` archive into a clean directory (do NOT copy `.env`, `firebase-applet-config.json`, or `bin/`).
-3. Initialize a clean history without old binaries or leaked keys and push to your fork:
+3. Initialize a clean history with local secret hooks active and push to your fork:
 ```bash
 cd Ai-Code-Risk-Analyzer-2.0
 git init
+git config core.hooksPath .githooks
 git checkout -b chore/clean-fork-sync
 git remote add fork https://github.com/<YOUR_GITHUB_USER>/Ai-Code-Risk-Analyzer-2.0.git
 git status   # verify bin/, .env, and firebase-applet-config.json are NOT listed
@@ -103,8 +109,8 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --head <YOUR_GITHUB_U
 
 ## Scrubbing an Existing Fork or Upstream History
 If an earlier commit exposed an API key or compiled binary:
-1. Rotate/delete the exposed key in Google Cloud Console and restrict the replacement key to allowed HTTP referrers and Firebase APIs only.
-2. Push a clean orphan branch (or rewrite history with `git filter-repo`) that removes `firebase-applet-config.json` and `bin/`, then close the GitHub Secret Scanning alert as rotated/revoked.
+1. Inspect the key in Google Cloud Console (`dependable-circle-9cxst`), restrict or rotate/revoke it, and update only untracked runtime config.
+2. Run a fresh-clone `git filter-repo` dry-run and rewrite removing `firebase-applet-config.json` and `bin/ai_code_risk_analyzer`, verify `--all --full-history`, force-push all branches/tags, and re-clone before closing the GitHub Secret Scanning alert.
 "#;
 
 pub fn generate_project_zip_buffer() -> Result<Vec<u8>, String> {
@@ -152,5 +158,8 @@ mod tests {
         assert!(INCLUDE_FILES.contains(&"firebase-applet-config.example.json"));
         assert!(INCLUDE_FILES.contains(&".env.example"));
         assert!(INCLUDE_FILES.contains(&".github/workflows/secret-hygiene.yml"));
+        assert!(INCLUDE_FILES.contains(&".gitleaks.toml"));
+        assert!(INCLUDE_FILES.contains(&".pre-commit-config.yaml"));
+        assert!(INCLUDE_FILES.contains(&".githooks/pre-commit"));
     }
 }
