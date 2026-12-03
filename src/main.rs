@@ -2219,25 +2219,6 @@ async fn main() {
     let env_audit = evaluate_runtime_env_audit();
     log_startup_diagnostics(&dotenv_status, &port_res, &env_audit);
 
-    match config::validate_firebase_config() {
-        Ok(validated_firebase) => {
-            tracing::info!(
-                source = %validated_firebase.source.label(),
-                project_id = %validated_firebase.project_id,
-                firestore_database_id = %validated_firebase.firestore_database_id,
-                "Firebase boot configuration validated successfully"
-            );
-            for warn in &validated_firebase.warnings {
-                tracing::warn!("{}", warn);
-            }
-        }
-        Err(err) => {
-            tracing::error!("Firebase boot configuration validation failed:\n{}", err);
-            eprintln!("\n{}\n", err);
-            std::process::exit(1);
-        }
-    }
-
     let state = AppState {
         http_client: reqwest::Client::new(),
         audits: Arc::new(RwLock::new(VecDeque::with_capacity(MAX_CACHED_AUDITS))),
@@ -2284,6 +2265,25 @@ async fn main() {
         .layer(DefaultBodyLimit::max(10 * 1024 * 1024))
         .layer(TraceLayer::new_for_http())
         .with_state(state);
+
+    match config::validate_firebase_config() {
+        Ok(validated_firebase) => {
+            tracing::info!(
+                source = %validated_firebase.source.label(),
+                project_id = %validated_firebase.project_id,
+                firestore_database_id = %validated_firebase.firestore_database_id,
+                "Firebase boot configuration validated successfully"
+            );
+            for warn in &validated_firebase.warnings {
+                tracing::warn!("{}", warn);
+            }
+        }
+        Err(err) => {
+            tracing::error!("Firebase boot configuration validation failed:\n{}", err);
+            eprintln!("\n[CONFIG ERROR] Cannot start Axum server.\n{}\n", err);
+            std::process::exit(1);
+        }
+    }
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port_res.port));
     tracing::info!(bind_addr = %addr, "Attempting to bind Axum TCP listener");
@@ -2955,5 +2955,28 @@ mod tests {
         assert!(!summary.contains("secret-gemini-value-999"));
         assert!(!summary.contains("secret-firebase-key-888"));
         assert!(!summary.contains("522896267186"));
+    }
+
+    #[test]
+    fn header_and_results_replace_source_zip_with_github_repo_link() {
+        let tpl = IndexTemplate {
+            mode: "modern".to_string(),
+            presets: PRESET_SNIPPETS,
+            initial_language: "Python".to_string(),
+            initial_filename: "sample.py".to_string(),
+            initial_code: "print('ok')".to_string(),
+            initial_lines: vec!["print('ok')".to_string()],
+            initial_line_numbers: vec![1],
+            initial_results_html: String::new(),
+        };
+        let html = tpl.render().expect("index template renders");
+        assert!(!html.contains("/api/download-project-zip"));
+        assert!(!html.contains("Download Offline ZIP"));
+        assert_eq!(
+            html.matches("https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0")
+                .count(),
+            4
+        );
+        assert!(html.contains(">GitHub Repo</a>"));
     }
 }

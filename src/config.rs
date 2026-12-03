@@ -71,6 +71,22 @@ pub struct ConfigValidationError {
     pub fallback_found: bool,
 }
 
+fn to_env_var_name(key: &str) -> &str {
+    match key {
+        "projectId" => "FIREBASE_PROJECT_ID",
+        "apiKey" => "FIREBASE_API_KEY",
+        "appId" => "FIREBASE_APP_ID",
+        "authDomain" => "FIREBASE_AUTH_DOMAIN",
+        "firestoreDatabaseId" => "FIREBASE_FIRESTORE_DATABASE_ID",
+        "storageBucket" => "FIREBASE_STORAGE_BUCKET",
+        "messagingSenderId" => "FIREBASE_MESSAGING_SENDER_ID",
+        "oAuthClientId" => "FIREBASE_OAUTH_CLIENT_ID",
+        "measurementId" => "FIREBASE_MEASUREMENT_ID",
+        "recaptchaSiteKey" => "FIREBASE_RECAPTCHA_SITE_KEY",
+        other => other,
+    }
+}
+
 impl fmt::Display for ConfigValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(
@@ -97,6 +113,21 @@ impl fmt::Display for ConfigValidationError {
         }
         for warn in &self.warnings {
             writeln!(f, "  - [WARN] {}", warn)?;
+        }
+        let env_keys: Vec<&str> = self
+            .issues
+            .iter()
+            .filter(|i| i.key != FIREBASE_RUNTIME_CONFIG_FILE)
+            .map(|i| to_env_var_name(&i.key))
+            .collect();
+        if !env_keys.is_empty() {
+            writeln!(
+                f,
+                "Provide valid, unquoted values for these keys in your .env file:"
+            )?;
+            for env_key in env_keys {
+                writeln!(f, "  {}=<valid_value>", env_key)?;
+            }
         }
         write!(
             f,
@@ -884,5 +915,25 @@ mod tests {
             .issues
             .iter()
             .any(|i| i.key == "projectId" && i.kind == ConfigIssueKind::Placeholder));
+    }
+
+    #[test]
+    fn error_display_lists_exact_dotenv_variables_to_provide() {
+        let vars = HashMap::<&str, String>::new();
+        let err = validate_firebase_config_with(
+            |k| vars.get(k).cloned(),
+            None,
+            Path::new(FIREBASE_RUNTIME_CONFIG_FILE),
+        )
+        .expect_err("empty env must fail");
+        let rendered = err.to_string();
+        assert!(
+            rendered.contains("Provide valid, unquoted values for these keys in your .env file:")
+        );
+        assert!(rendered.contains("FIREBASE_PROJECT_ID=<valid_value>"));
+        assert!(rendered.contains("FIREBASE_API_KEY=<valid_value>"));
+        assert!(rendered.contains("FIREBASE_APP_ID=<valid_value>"));
+        assert!(rendered.contains("FIREBASE_FIRESTORE_DATABASE_ID=<valid_value>"));
+        assert!(rendered.contains("FIREBASE_MESSAGING_SENDER_ID=<valid_value>"));
     }
 }

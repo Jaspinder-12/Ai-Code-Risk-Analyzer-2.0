@@ -3,10 +3,44 @@ title = "AICodeRisk Gitleaks Configuration"
 [extend]
 useDefault = true
 
+[[rules]]
+id = "aicode-google-firebase-api-key"
+description = "Google Cloud or Firebase Web API Key"
+regex = '''AIza[0-9A-Za-z_-]{35}'''
+tags = ["key", "google", "firebase"]
+
+[[rules]]
+id = "aicode-gemini-env-assignment"
+description = "Hardcoded Gemini or Google API Key assignment"
+regex = '''(?i)(?:GEMINI_API_KEY|GOOGLE_API_KEY)\s*[:=]\s*["']?([A-Za-z0-9_-]{24,})["']?'''
+secretGroup = 1
+tags = ["key", "gemini"]
+
+  [rules.allowlist]
+  regexTarget = "match"
+  regexes = [
+    '''(?i)(?:YOUR_|MY_|your_gemini_api_key|your_api_key_here|PLACEHOLDER|example|test|dummy)''',
+  ]
+
+[[rules]]
+id = "aicode-private-key-pem"
+description = "PEM or SSH Private Key Block"
+regex = '''-----BEGIN (?:RSA|EC|DSA|OPENSSH|PGP|PRIVATE) PRIVATE KEY-----'''
+tags = ["key", "private-key"]
+
 [allowlist]
-description = "Allowlist deterministic SAST scanner test fixtures only"
+description = "Allowlist deterministic SAST scanner test fixtures and example placeholder templates"
 paths = [
   '''^src/presets\.rs$''',
   '''^src/secrets/mod\.rs$''',
   '''^src/regression_tests\.rs$''',
+]
+regexes = [
+  '''YOUR_FIREBASE_[A-Z0-9_]+''',
+  '''YOUR_MESSAGING_SENDER_ID''',
+  '''YOUR_OAUTH_CLIENT_ID''',
+  '''YOUR_GEMINI_API_KEY''',
+  '''MY_GEMINI_API_KEY''',
+  '''MY_FIREBASE_API_KEY''',
+  '''remixed-project-id''',
 ]

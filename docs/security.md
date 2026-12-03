@@ -13,4 +13,22 @@ This document outlines the security architecture, threat model, and defense-in-d
 5. **Prompt-Injection Defense**: Analyzed code is redacted, wrapped in inert blocks, and sent with strict `systemInstruction` boundaries and `responseSchema` JSON validation.
 6. **Payload & Resource Limits**: Axum enforces `DefaultBodyLimit::max(10 * 1024 * 1024)` (10 MB), per-file input limits (2 MB), multi-file bundle cap (`30` files), bounded in-memory audit cache (`60` entries), a `4s` OSV.dev advisory timeout, and a `10s` Gemini timeout.
 7. **Pure-Rust TLS & Non-Root Container**: `reqwest` uses `rustls-tls`, and `Dockerfile` executes as unprivileged `appuser` with `no-new-privileges`.
-8. **CI & Pre-Commit Secret Hygiene**: `.github/workflows/secret-hygiene.yml` runs full-history Gitleaks (`gitleaks-action@v2` with `.gitleaks.toml` allowlisting only deterministic SAST test fixtures) alongside tracked-file and compile-time checks. Contributors can enable local pre-commit blocking via `git config core.hooksPath .githooks` (or `pre-commit install` with `.pre-commit-config.yaml`).
+8. **CI & Pre-Commit Secret Hygiene**: `.github/workflows/secret-hygiene.yml` runs full-history Gitleaks (`gitleaks-action@v2` with `.gitleaks.toml` allowlisting only deterministic SAST test fixtures) alongside tracked-file and compile-time checks.
+
+---
+
+## 2. Installing Local Pre-Commit Secret Guards
+
+Activate the versioned pre-commit hook (`.githooks/pre-commit`) after cloning so secret files, raw keys, and accidental placeholder configurations are blocked before commit:
+
+```bash
+chmod +x .githooks/pre-commit scripts/install-hooks.sh
+./scripts/install-hooks.sh
+# Equivalent manual command:
+git config core.hooksPath .githooks
+```
+
+Optional tools for enhanced local scanning:
+- **Gitleaks**: Install `gitleaks` (e.g. `brew install gitleaks`); the bash hook automatically invokes `gitleaks protect --staged --redact --config .gitleaks.toml` when present.
+- **pre-commit framework**: Run `pre-commit install` to also bind `.pre-commit-config.yaml`.
+

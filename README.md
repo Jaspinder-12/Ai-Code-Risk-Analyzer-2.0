@@ -82,7 +82,30 @@ Open `http://localhost:3000` in your browser.
 
 ---
 
-## 5. Docker Deployment
+## 5. Pre-Commit Secret & Config Hygiene
+
+This repository includes `.gitleaks.toml` and `scripts/pre-commit-security.sh` (wired via `.githooks/pre-commit`) to block commits containing raw API keys, private keys, `.env`/`firebase-applet-config.json` files, compiled binaries, or unreplaced placeholder configs.
+
+### Install Locally (`git config core.hooksPath`)
+
+```bash
+chmod +x .githooks/pre-commit scripts/pre-commit-security.sh
+git config core.hooksPath .githooks
+```
+
+Or run the helper script:
+
+```bash
+./scripts/install-hooks.sh
+```
+
+- **Verify hook configuration**: `git config --get core.hooksPath` should output `.githooks`.
+- **Optional Gitleaks CLI**: Install `gitleaks` (e.g., `brew install gitleaks`) so the hook runs `gitleaks protect --staged --redact --config .gitleaks.toml` in addition to built-in regex, path, and placeholder checks.
+- **Run manually on staged changes**: `./scripts/pre-commit-security.sh`.
+
+---
+
+## 6. Docker Deployment
 
 ```bash
 docker compose up -d
@@ -91,6 +114,6 @@ curl -s http://localhost:3000/api/health
 
 ---
 
-## 6. License
+## 7. License
 
 MIT License — Copyright (c) 2026 Jaspinder Singh. See [`LICENSE`](LICENSE).
