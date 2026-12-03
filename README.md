@@ -1,119 +1,153 @@
-# AICodeRisk: AI Code Risk Analyzer (Full-Stack Rust)
+<p align="center">
+  <img src="static/logo.png" alt="AICodeRisk Logo" width="128" height="128" />
+</p>
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Rust](https://img.shields.io/badge/Rust-1.85+-orange.svg)](https://www.rust-lang.org/)
-[![Axum](https://img.shields.io/badge/Web-Axum%200.7-blue.svg)](https://github.com/tokio-rs/axum)
-[![HTMX](https://img.shields.io/badge/UI-Askama%20%2B%20HTMX-green.svg)](https://htmx.org/)
-[![Gemini 4 Hydrogen](https://img.shields.io/badge/AI-Gemini%204%20Hydrogen-cyan.svg)](https://ai.google.dev/)
+<h1 align="center">AICodeRisk — AI Code Risk Analyzer</h1>
 
-> **An evidence-based, full-stack Rust security workbench built with Axum, Askama, HTMX, Tree-sitter AST parsers, intra-procedural taint analysis, CWE & MITRE ATT&CK v16.1 threat intelligence, dependency supply-chain OSV checks, OWASP LLM Top 10 checks, CI/CD auditing, and Gemini 4 Hydrogen contextual remediation.**
+<p align="center">
+  <strong>Full-Stack Rust Security Workbench with Tree-sitter AST &amp; Taint Analysis, 3D Thermal Risk Heatmaps, Threat Intelligence, and Gemini Contextual Remediation</strong>
+</p>
 
----
-
-## 1. Key Features
-
-- **100% Full-Stack Rust Architecture**: Native binary serving compile-time Askama/HTMX UI, REST endpoints (`/api/analyze`, `/api/analyze-bundle`, `/api/capabilities`), and exports.
-- **Tree-sitter Syntax-Aware AST & Taint Engine (`src/parsers/mod.rs`, `src/detectors/ast_detectors.rs`)**: Parses **Python, JavaScript, TypeScript, Java, Go, and Rust** with exact line/column locations, import-alias resolution, multi-line call parsing, graceful syntax-error recovery, and intra-procedural source-to-sink taint traces without executing submitted code.
-- **CWE & MITRE ATT&CK Threat Intelligence (`src/cwe/mod.rs`, `src/attack_mapping/mod.rs`, `src/rules/mod.rs`)**: Centralized rule registry mapping findings to authoritative MITRE CWE definitions and defensible MITRE ATT&CK Enterprise v16.1 techniques.
-- **Context-Aware Secrets Engine & Mandatory Redaction (`src/secrets/mod.rs`)**: Shannon entropy scoring, placeholder/env suppression, and strict credential masking across evidence, API JSON, logs, exports, and browser storage.
-- **Unsafe Deserialization & Python Startup Hooks (`src/detectors/deserialization.rs`, `src/detectors/startup_hooks.rs`)**: Detects unsafe serialization (`CWE-502`) across Python, Java, PHP, JS/TS, Ruby, C# as well as malicious `.pth` imports, `sitecustomize.py`, and `PYTHONPATH` persistence (`T1546.018`).
-- **Dependency Supply-Chain & CI/CD Security (`src/dependencies/mod.rs`, `src/configuration_scanner/mod.rs`)**: Parses `requirements.txt`, `pyproject.toml`, `package.json`, `Cargo.toml`, `go.mod`, lockfiles, GitHub Actions, Dockerfiles, Kubernetes YAML, Terraform, `.env`, and AI agent configs with optional `OSV.dev` batch advisory lookups and offline fallback.
-- **AI/LLM Security Checks (`src/ai_security/mod.rs`)**: Covers OWASP LLM Top 10 (`LLM01` prompt interpolation, `LLM02` secrets/PII in prompts, `LLM05` raw LLM output into `eval`/`exec`/SQL, `LLM06` excessive agent tools).
-- **Gemini 4 Hydrogen Security Auditor (`src/analyzer.rs`)**: Secret-redacted outbound HTTPS call via `reqwest` (`rustls-tls`) with 10s timeout and deterministic Rust fallback.
-- **Multi-Format Server-Side Exports (`src/exporter.rs`, `src/bundle.rs`)**: Scoped PDF/HTML, CWE/ATT&CK CSV spreadsheets, Audit ZIPs, JSON, and Offline Source ZIP.
+<p align="center">
+  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-Edition%202021-orange.svg" alt="Rust Edition 2021" /></a>
+  <a href="https://github.com/tokio-rs/axum"><img src="https://img.shields.io/badge/Backend-Axum%200.7-blue.svg" alt="Backend: Axum 0.7" /></a>
+  <a href="https://htmx.org/"><img src="https://img.shields.io/badge/UI-Askama%20%2B%20HTMX%20%2B%20Three.js-cyan.svg" alt="UI: Askama + HTMX + Three.js" /></a>
+  <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions"><img src="https://img.shields.io/badge/CI%20%26%20Security-GitHub%20Actions-emerald.svg" alt="CI & Security: GitHub Actions" /></a>
+</p>
 
 ---
 
-## 2. Technology Stack
+## Overview
 
-| Layer | Technology | Rationale |
+**AICodeRisk** is an evidence-based, full-stack Rust static application security testing (SAST) and AI risk analysis workbench. It compiles to a single fast native binary powered by **Axum**, **Askama**, **HTMX**, **Tree-sitter AST parsers**, **Three.js 3D visualizations**, and optional **Gemini AI** contextual remediation—designed to analyze code safely without executing untrusted inputs.
+
+---
+
+## Key Features
+
+- **Full-Stack Rust Binary Architecture**: Serves the complete SSR/HTMX workbench UI, Classic inspection view, REST APIs, and static assets directly from an Axum server with zero external runtime dependencies.
+- **Tree-sitter Syntax-Aware AST & Taint Engine**: Parses **Python, JavaScript, TypeScript, Java, Go, and Rust** with exact line/column spans, import-alias resolution, multi-line call analysis, graceful recovery on malformed syntax, and intra-procedural source-to-sink taint tracking.
+- **3D Thermal Risk Heatmap & Session Trendline**: Interactive WebGL/Three.js 3D bar topography (`Isometric`, `Top`, `Side`, and `Hotspot` camera presets with click-to-jump line focus) paired with a local/cloud historical session risk trendline.
+- **Threat Intelligence Mapping**: Maps every verified finding to **MITRE CWE v4.16** definitions and **MITRE ATT&CK Enterprise v16.1** techniques with instant severity, CWE, confidence, and keyword filtering.
+- **Deserialization & Startup Persistence Detectors**: Flags unsafe deserialization across Python, Java, PHP, JS/TS, Ruby, and C#, alongside malicious Python `.pth` startup imports, `sitecustomize.py` hooks, and `PYTHONPATH` persistence.
+- **Dependency Supply-Chain & IaC Auditing**: Inspects `requirements.txt`, `pyproject.toml`, `package.json`, `Cargo.toml`, `go.mod`, Dockerfiles, Kubernetes manifests, GitHub Actions workflows, Terraform, `.env`, and AI agent configs with optional `OSV.dev` batch advisory lookups and offline rule fallbacks.
+- **OWASP LLM & AI Security Checks**: Detects prompt template interpolation (`LLM01`), secrets/PII passed to prompts (`LLM02`), raw LLM outputs sent to `eval`/`exec`/SQL (`LLM05`), and excessive agent tool privileges (`LLM06`).
+- **Context-Aware Secret Detection & Redaction**: Combines Shannon entropy analysis with placeholder/environment suppression and strict credential masking across evidence snippets, exports, API responses, and browser history.
+- **Multi-Format Scoped Exports**: Generates filtered or full-scan **Printable PDF/HTML**, **CSV spreadsheets**, **Audit ZIP archives**, and **JSON reports** cleanly from `/api/export/:format`.
+- **Optional Firebase Cloud Sync**: Supports Google Sign-In and Firestore cloud scan history synchronization alongside local browser storage.
+
+---
+
+## Technology Stack
+
+| Layer | Technology | Role |
 |---|---|---|
-| **Language & Runtime** | Rust (Edition 2021) + Tokio | Memory safety, zero-cost abstractions, native binary performance. |
-| **Web Server & Routing** | Axum 0.7 + Tower-HTTP | Async HTTP routing, 10 MB body limit, structured tracing. |
-| **AST & Config Parsers** | `tree-sitter` 0.25 + `toml` + `serde_yaml_ng` | Syntax-aware SAST across 6 primary languages + structured YAML/TOML configs. |
-| **UI Rendering** | Askama 0.12 + HTMX 2.0 + Tailwind CSS | Compile-time type-safe HTML templates with reactive partial swaps. |
-| **AI & Advisory Client** | `reqwest` (`rustls-tls`) + `serde_json` | Pure-Rust TLS client for Gemini 4 Hydrogen and OSV.dev advisory queries. |
-| **Archive Engine** | `zip` (Deflate) | Pure-Rust in-memory ZIP synthesis for audit bundles & offline source ZIP. |
+| **Core Runtime** | Rust (Edition 2021) + Tokio | Memory-safe concurrent execution and native binary packaging |
+| **Web & Routing** | Axum `0.7` + Tower-HTTP | Async HTTP routes, 10 MB payload limit, structured `tracing` logs |
+| **Parsers & Config** | `tree-sitter` `0.25` + `toml` + `serde_yaml_ng` | Multi-language AST analysis and structured config/IaC scanning |
+| **Frontend UI** | Askama `0.12` + HTMX `2.0` + Tailwind CSS | Type-safe server templates with reactive partial swaps |
+| **3D & Charts** | Three.js + TypeScript + Web Crypto API | 3D thermal risk towers, SVG trendlines, and `crypto.getRandomValues` helpers |
+| **AI & Advisories** | `reqwest` (`rustls-tls`) + `serde_json` | Pure-Rust TLS client for Gemini contextual remediation and `OSV.dev` queries |
+| **Archive Engine** | `zip` (`2.2`, Deflate) | In-memory Audit ZIP synthesis |
 
 ---
 
-## 3. Architecture Overview
+## Architecture & Endpoints
 
 ```text
-Browser (HTMX + Tailwind + Line-Numbered Editor + Local History Drawer)
+Browser (HTMX + Tailwind + Line-Numbered Code Editor + 3D Heatmap + History Drawer)
    │
-   ├── POST /htmx/analyze          ──▶ Axum ──▶ Rust V2 SAST Engine ──▶ Gemini 4 Hydrogen
-   ├── POST /api/analyze           ──▶ Single-file JSON V2 API (backward compatible)
-   ├── POST /api/analyze-bundle    ──▶ Multi-file repository bundle analysis (up to 30 files)
-   ├── GET  /api/capabilities      ──▶ Language parser/taint capability & CWE/Rule registry version
-   ├── GET  /htmx/filter           ──▶ Askama Partial (SVG Chart + <mark> Cards)
-   ├── GET  /api/export/:format    ──▶ CSV / JSON / Printable PDF / Audit ZIP
-   └── GET  /api/download-project-zip ──▶ Offline Rust Project Archive (.zip)
+   ├── GET  /                          ──▶ Workbench & Classic View UI (embedded logo & favicons)
+   ├── POST /htmx/analyze              ──▶ Axum ──▶ Rust V2 SAST Engine ──▶ Optional Gemini Audit
+   ├── POST /api/analyze               ──▶ Single-file JSON analysis endpoint
+   ├── POST /api/analyze-bundle        ──▶ Multi-file repository bundle scan (up to 30 files)
+   ├── GET  /api/capabilities          ──▶ Parser tiers, rule catalog & CWE/ATT&CK versions
+   ├── GET  /api/export/:format        ──▶ Scoped PDF / CSV / Audit ZIP / JSON downloads
+   ├── GET  /firebase-applet-config.json ──▶ Validated runtime Firebase config (when configured)
+   └── GET  /api/health                ──▶ Service status & registry health check
 ```
 
 ---
 
-## 4. Quick Start (Local Development)
+## Quick Start (Local Development)
 
 ### Prerequisites
-- **Rust**: `1.80+` (`rustup`, `cargo`, `rustc`)
-- **Google Gemini API Key**: Optional for static-only mode; required for AI explanations.
+
+- **Rust**: `1.85+` (`rustup`, `cargo`, `rustc`)
+- **Google Gemini API Key** *(optional)*: Enables AI-powered contextual explanations; when omitted, the analyzer runs in deterministic Rust SAST mode.
+- **Firebase Config** *(optional)*: Enables Google Sign-In and Firestore cloud scan history sync.
 
 ### Run Locally
+
 ```bash
 # 1. Clone the repository
 git clone https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0.git
 cd Ai-Code-Risk-Analyzer-2.0
 
-# 2. Configure environment variables (optional Firebase config uses .env FIREBASE_* or firebase-applet-config.json)
+# 2. Configure environment variables
 cp .env.example .env
-# Edit .env and set GEMINI_API_KEY="your_api_key_here"
-# Optional for cloud history sync: cp firebase-applet-config.example.json firebase-applet-config.json
+# Edit .env and optionally set GEMINI_API_KEY and/or FIREBASE_* values
+# Alternative Firebase setup: cp firebase-applet-config.example.json firebase-applet-config.json
 
-# 3. Run unit tests
+# 3. Run the Rust test suite
 cargo test
 
-# 4. Start the full-stack Rust server on port 3000
+# 4. Build and start the server on port 3000
 cargo run --release
 ```
-Open `http://localhost:3000` in your browser.
 
-> **Contributing via Fork**: Always fork the repository and open a Pull Request from a clean branch. Compiled binaries (`bin/`), `.env`, and `firebase-applet-config.json` are gitignored and enforced by CI secret hygiene checks.
+Open **`http://localhost:3000`** in your browser.
+
+> **Startup Firebase Validation**: When `FIREBASE_*` environment variables or `firebase-applet-config.json` are provided, `validate_firebase_config()` verifies configuration completeness, rejects stray quotes/placeholders, and logs exact missing `.env` variable names to `stderr` before binding port `3000`.
 
 ---
 
-## 5. Pre-Commit Secret & Config Hygiene
+## Security, Secret Hygiene & CI
 
-This repository includes `.gitleaks.toml` and `scripts/pre-commit-security.sh` (wired via `.githooks/pre-commit`) to block commits containing raw API keys, private keys, `.env`/`firebase-applet-config.json` files, compiled binaries, or unreplaced placeholder configs.
+### Local Pre-Commit Hook Installation
 
-### Install Locally (`git config core.hooksPath`)
+This repository ships with `.gitleaks.toml` and `scripts/pre-commit-security.sh` wired via `.githooks/pre-commit` to block commits containing raw secrets, `.env` or `firebase-applet-config.json` files, compiled binaries, or unreplaced placeholder configs.
 
 ```bash
 chmod +x .githooks/pre-commit scripts/pre-commit-security.sh
 git config core.hooksPath .githooks
 ```
 
-Or run the helper script:
+Or run the automated setup helper:
 
 ```bash
 ./scripts/install-hooks.sh
 ```
 
-- **Verify hook configuration**: `git config --get core.hooksPath` should output `.githooks`.
-- **Optional Gitleaks CLI**: Install `gitleaks` (e.g., `brew install gitleaks`) so the hook runs `gitleaks protect --staged --redact --config .gitleaks.toml` in addition to built-in regex, path, and placeholder checks.
-- **Run manually on staged changes**: `./scripts/pre-commit-security.sh`.
+- Verify active hooks path: `git config --get core.hooksPath` (prints `.githooks`).
+- Run manually against staged files: `./scripts/pre-commit-security.sh`.
+- Optional CLI enhancement: install `gitleaks` locally (e.g., `brew install gitleaks`) to automatically run `gitleaks protect --staged --redact --config .gitleaks.toml` on commit.
+
+### Continuous Integration Workflows
+
+- **`.github/workflows/ci.yml` & `rust-ci.yml`**: Runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, and release build verification under least-privilege `contents: read` token permissions.
+- **`.github/workflows/security-scan.yml` & `secret-hygiene.yml`**: Runs Gitleaks (`gitleaks/gitleaks-action@v2` with `.gitleaks.toml`) and hygiene policy checks on pushes and pull requests.
 
 ---
 
-## 6. Docker Deployment
+## Docker Deployment
 
 ```bash
 docker compose up -d
-curl -s http://localhost:3000/api/health
+curl -fsS http://localhost:3000/api/health
 ```
 
 ---
 
-## 7. License
+## Contributing
 
-MIT License — Copyright (c) 2026 Jaspinder Singh. See [`LICENSE`](LICENSE).
+1. Fork [`Jaspinder-12/Ai-Code-Risk-Analyzer-2.0`](https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0) to your GitHub account.
+2. Enable pre-commit hygiene hooks (`git config core.hooksPath .githooks`).
+3. Create a feature branch, verify `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` pass cleanly, and open a Pull Request against `main`.
+
+---
+
+## License
+
+MIT License — Copyright (c) 2026 Jaspinder Singh. See [`LICENSE`](LICENSE) for details.
