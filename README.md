@@ -24,6 +24,22 @@
 
 ---
 
+## 📸 Screenshots & Visual Tour
+
+| **Workbench View (3D Risk Heatmap + Editor + Taint Analysis)** | **Classic View (Structured Findings Grid & Fast Search)** |
+| :---: | :---: |
+| ![Workbench Mode](docs/screenshots/workbench-mode.png) | ![Classic View](docs/screenshots/classic-mode.png) |
+
+| **Responsive Drawer: Presets, Settings, Theme & Export Options** | **Session Risk Trendline & Historical Health Graph** |
+| :---: | :---: |
+| ![Hamburger Menu & Theme Switcher](docs/screenshots/hamburger-menu-settings.png) | ![Security Risk Trendline](docs/screenshots/security-trendline.png) |
+
+| **Vulnerability Analysis Card: CWE, ATT&CK, Evidence & AI Batch Remediation** |
+| :---: |
+| ![Detailed Finding Card](docs/screenshots/finding-details-remediation.png) |
+
+---
+
 ## Key Features
 
 - **Full-Stack Rust Binary Architecture**: Serves the complete SSR/HTMX workbench UI, Classic inspection view, REST APIs, and static assets directly from an Axum server with zero external runtime dependencies.
