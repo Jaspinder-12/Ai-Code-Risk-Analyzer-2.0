@@ -1,0 +1,5 @@
+# Gitleaks baseline ignore list
+# Ignores historical fingerprints from commit 838c291 where firebase-applet-config.json was committed
+# before being migrated to gitignored runtime environment config.
+838c2913eda722210595b5c090434567b2778f2e:firebase-applet-config.json:aicode-google-firebase-api-key:4
+838c2913eda722210595b5c090434567b2778f2e:firebase-applet-config.json:gcp-api-key:4

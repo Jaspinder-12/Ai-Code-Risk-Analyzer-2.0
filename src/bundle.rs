@@ -16,6 +16,7 @@ const INCLUDE_FILES: &[&str] = &[
     ".env.example",
     ".gitignore",
     ".gitleaks.toml",
+    ".gitleaksignore",
     ".pre-commit-config.yaml",
     ".githooks/pre-commit",
     "Cargo.toml",
@@ -174,6 +175,7 @@ mod tests {
         assert!(INCLUDE_FILES.contains(&".env.example"));
         assert!(INCLUDE_FILES.contains(&".github/workflows/secret-hygiene.yml"));
         assert!(INCLUDE_FILES.contains(&".gitleaks.toml"));
+        assert!(INCLUDE_FILES.contains(&".gitleaksignore"));
         assert!(INCLUDE_FILES.contains(&".pre-commit-config.yaml"));
         assert!(INCLUDE_FILES.contains(&".githooks/pre-commit"));
     }

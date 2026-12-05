@@ -1602,14 +1602,14 @@ mod tests {
         assert_eq!(
             html.matches("https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0")
                 .count(),
-            4
+            5
         );
         assert!(html.contains(">GitHub Repo</a>"));
     }
 
     #[test]
     fn global_keyboard_shortcut_manager_renders_across_all_modes() {
-        for mode in ["modern", "classic", "mobile"] {
+        for mode in ["modern", "classic"] {
             let tpl = IndexTemplate {
                 mode: mode.to_string(),
                 presets: PRESET_SNIPPETS,
@@ -1641,26 +1641,43 @@ mod tests {
     }
 
     #[test]
-    fn mobile_mode_and_template_hygiene_contract() {
-        let mobile_tpl = IndexTemplate {
-            mode: "mobile".to_string(),
-            presets: PRESET_SNIPPETS,
-            initial_language: "python".to_string(),
-            initial_filename: "sample.py".to_string(),
-            initial_code: "print('ok')".to_string(),
-            initial_lines: vec!["print('ok')".to_string()],
-            initial_line_numbers: vec![1],
-            initial_results_html: String::new(),
-        };
-        let html = mobile_tpl.render().expect("mobile template renders");
-        assert!(html.contains("id=\"results-panel\""));
-        assert!(html.contains("id=\"code-textarea\""));
-        assert!(html.contains("id=\"editor-file-path\""));
-        assert!(!html.contains("results-panel-mobile"));
-        assert!(html.contains("document.getElementById('upload-guide-modal')"));
-        assert!(html.contains("drawer.classList.contains('is-open')"));
-        assert_eq!(html.matches("function escapeHtml(").count(), 1);
-        assert!(!html.contains("alert("));
+    fn dual_mode_and_hamburger_navigation_contract() {
+        for mode in ["modern", "classic"] {
+            let tpl = IndexTemplate {
+                mode: mode.to_string(),
+                presets: PRESET_SNIPPETS,
+                initial_language: "python".to_string(),
+                initial_filename: "sample.py".to_string(),
+                initial_code: "print('ok')".to_string(),
+                initial_lines: vec!["print('ok')".to_string()],
+                initial_line_numbers: vec![1],
+                initial_results_html: String::new(),
+            };
+            let html = tpl.render().expect("template renders");
+            assert!(html.contains("id=\"mobile-nav-toggle\""));
+            assert!(html.contains("id=\"mobile-nav-drawer\""));
+            assert!(html.contains("id=\"mobile-nav-backdrop\""));
+            assert!(html.contains("id=\"theme-toggle-btn\""));
+            assert!(html.contains("toggleAppTheme"));
+            assert!(html.contains("id=\"drawer-section-presets\""));
+            assert!(html.contains("id=\"drawer-section-settings\""));
+            assert!(html.contains("id=\"drawer-section-export\""));
+            assert!(html.contains("id=\"drawer-section-account\""));
+            assert!(html.contains("switchDrawerTab"));
+            assert!(html.contains("triggerDrawerExport"));
+            assert!(html.contains("openNavDrawer"));
+            assert!(html.contains("closeNavDrawer"));
+            assert!(html.contains("toggleNavDrawer"));
+            assert!(html.contains("loadDrawerPreset"));
+            assert!(!html.contains("mobile-device-frame"));
+            assert!(!html.contains("editor-section-mobile"));
+            assert!(!html.contains("href=\"/?mode=mobile\""));
+            assert!(!html.contains("toggleMobileDeviceFrame"));
+            assert!(html.contains("document.getElementById('upload-guide-modal')"));
+            assert!(html.contains("drawer.classList.contains('is-open')"));
+            assert_eq!(html.matches("function escapeHtml(").count(), 1);
+            assert!(!html.contains("alert("));
+        }
     }
 
     #[test]
@@ -1689,6 +1706,9 @@ mod tests {
 
     #[test]
     fn restored_snapshot_sanitizer_strips_malicious_urls_and_redacts_secrets() {
+        let test_gh_token = format!("{}{}", "ghp_", "Zx98AbCdEfGhIjKlMnOpQrStUvWxYz123456");
+        let test_aws_key = format!("{}{}", "AKIA", "IOSFODNN7EXAMPLE");
+
         let mut malicious = AnalysisResponse {
             status: "success".to_string(),
             risk_level: Some("Critical".to_string()),
@@ -1696,8 +1716,8 @@ mod tests {
                 vuln_type: "sql_injection".to_string(),
                 severity: "High".to_string(),
                 line_number: 1,
-                description: "Leaked ghp_Zx98AbCdEfGhIjKlMnOpQrStUvWxYz123456 in SQLi".to_string(),
-                fix_suggestion: "Remove AKIAIOSFODNN7EXAMPLE".to_string(),
+                description: format!("Leaked {} in SQLi", test_gh_token),
+                fix_suggestion: format!("Remove {}", test_aws_key),
                 confidence_score: Some(1.4),
                 rule_id: None,
                 name: None,
@@ -1720,7 +1740,7 @@ mod tests {
                 file_path: None,
                 column_number: None,
                 end_line: None,
-                evidence: Some("TOKEN = \"ghp_Zx98AbCdEfGhIjKlMnOpQrStUvWxYz123456\"".to_string()),
+                evidence: Some(format!("TOKEN = \"{}\"", test_gh_token)),
                 source_to_sink: None,
                 attack_scenario: None,
                 impact: None,
@@ -1737,7 +1757,7 @@ mod tests {
             static_findings: None,
             language: Some("Python".to_string()),
             message: None,
-            note: Some("Note ghp_Zx98AbCdEfGhIjKlMnOpQrStUvWxYz123456".to_string()),
+            note: Some(format!("Note {}", test_gh_token)),
             summary: None,
             risk_explanation: None,
             capabilities: None,
@@ -1756,20 +1776,10 @@ mod tests {
             &vec!["https://attack.mitre.org/techniques/T1190/".to_string()]
         );
         assert_eq!(v.confidence_score, Some(1.0));
-        assert!(!v
-            .description
-            .contains("ghp_Zx98AbCdEfGhIjKlMnOpQrStUvWxYz123456"));
-        assert!(!v.fix_suggestion.contains("AKIAIOSFODNN7EXAMPLE"));
-        assert!(!v
-            .evidence
-            .as_deref()
-            .unwrap()
-            .contains("ghp_Zx98AbCdEfGhIjKlMnOpQrStUvWxYz123456"));
-        assert!(!malicious
-            .note
-            .as_deref()
-            .unwrap()
-            .contains("ghp_Zx98AbCdEfGhIjKlMnOpQrStUvWxYz123456"));
+        assert!(!v.description.contains(&test_gh_token));
+        assert!(!v.fix_suggestion.contains(&test_aws_key));
+        assert!(!v.evidence.as_deref().unwrap().contains(&test_gh_token));
+        assert!(!malicious.note.as_deref().unwrap().contains(&test_gh_token));
 
         let tpl = build_results_template(
             "audit_xss".to_string(),

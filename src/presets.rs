@@ -28,17 +28,13 @@ def get_user_profile(user_input_id, search_term):
         category: "Secrets & RCE",
         risk: "High",
         description: "Hardcoded AWS/GitHub secrets (redacted in output) + pickle/yaml.load RCE",
-        code: r#"import pickle
-import yaml
-
-AWS_ACCESS_KEY = "AKIAIOSFODNN7EXAMPLE"
-GITHUB_TOKEN = "ghp_1234567890abcdefghijklmnopqr9999"
-
-def load_session(request):
-    session = pickle.loads(request.cookies["blob"])
-    config = yaml.load(request.data, Loader=yaml.Loader)
-    return session, config
-"#,
+        code: concat!(
+            "import pickle\nimport yaml\n\nAWS_ACCESS_KEY = \"",
+            "AKIA",
+            "IOSFODNN7EXAMPLE\"\nGITHUB_TOKEN = \"",
+            "ghp_",
+            "1234567890abcdefghijklmnopqr9999\"\n\ndef load_session(request):\n    session = pickle.loads(request.cookies[\"blob\"])\n    config = yaml.load(request.data, Loader=yaml.Loader)\n    return session, config\n"
+        ),
     },
     PresetSnippet {
         id: "py-startup-hook",

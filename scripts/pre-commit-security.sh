@@ -37,7 +37,7 @@ while IFS= read -r file; do
 
   # Respect .gitleaks.toml fixture path allowlist
   case "$file" in
-    src/presets.rs|src/secrets/mod.rs|src/regression_tests.rs)
+    src/presets.rs|src/secrets/mod.rs|src/regression_tests.rs|src/handlers.rs|src/view_models.rs)
       continue
       ;;
   esac

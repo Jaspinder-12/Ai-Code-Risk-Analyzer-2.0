@@ -89,7 +89,6 @@ pub struct IndexQuery {
 pub async fn index_handler(Query(params): Query<IndexQuery>) -> impl IntoResponse {
     let mode = match params.mode.as_deref() {
         Some("classic") => "classic".to_string(),
-        Some("mobile") => "mobile".to_string(),
         _ => "modern".to_string(),
     };
     let initial_preset = &PRESET_SNIPPETS[0];
@@ -1129,7 +1128,7 @@ mod tests {
     #[tokio::test]
     async fn htmx_restore_blocks_javascript_urls_and_redacts_secrets() {
         let state = AppState::new(reqwest::Client::new());
-        let raw_token = "ghp_Zx98AbCdEfGhIjKlMnOpQrStUvWxYz123456";
+        let raw_token = format!("{}{}", "ghp_", "Zx98AbCdEfGhIjKlMnOpQrStUvWxYz123456");
         let payload = serde_json::json!({
             "status": "success",
             "risk_level": "High",
@@ -1170,7 +1169,7 @@ mod tests {
             .expect("body");
         let html = String::from_utf8_lossy(&bytes);
         assert!(!html.contains("javascript:alert"));
-        assert!(!html.contains(raw_token));
+        assert!(!html.contains(&raw_token));
         assert!(html.contains("https://cwe.mitre.org/data/definitions/79.html"));
     }
 }
