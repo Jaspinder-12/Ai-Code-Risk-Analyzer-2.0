@@ -112,28 +112,6 @@ pub fn language_display_name(slug: &str) -> &'static str {
     }
 }
 
-pub fn language_code_fence(slug: &str) -> &'static str {
-    match slug {
-        "python" => "python",
-        "javascript" => "javascript",
-        "typescript" => "typescript",
-        "rust" => "rust",
-        "go" => "go",
-        "java" => "java",
-        "php" => "php",
-        "cpp" => "cpp",
-        "csharp" => "csharp",
-        "ruby" => "ruby",
-        "kotlin" => "kotlin",
-        "swift" => "swift",
-        "bash" => "bash",
-        "sql" => "sql",
-        "dependencies" => "text",
-        "cicd" => "yaml",
-        _ => "python",
-    }
-}
-
 pub fn language_from_file_path(file_path: &str) -> Option<&'static str> {
     let normalized = file_path.trim().replace('\\', "/").to_ascii_lowercase();
     let base = normalized.rsplit('/').next().unwrap_or(&normalized);
@@ -404,11 +382,7 @@ fn trace_expr_taint(
 /// Parses supported Priority 1 source code using Tree-sitter without ever executing it.
 pub fn parse_source_program(code: &str, lang_slug: &str, file_path: Option<&str>) -> ParsedProgram {
     let mut program = ParsedProgram {
-        language: Box::leak(
-            language_display_name(lang_slug)
-                .to_string()
-                .into_boxed_str(),
-        ),
+        language: language_display_name(lang_slug),
         ast_parsed: false,
         has_syntax_errors: false,
         parser_warnings: Vec::new(),

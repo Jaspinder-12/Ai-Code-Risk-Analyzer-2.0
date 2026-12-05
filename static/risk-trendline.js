@@ -303,7 +303,7 @@
     }
     const isLight = container.getAttribute("data-trendline-theme") === "light";
     const visibleSessions = activeWindowLimit === 6 && allSessions.length > 6 ? allSessions.slice(-6) : allSessions;
-    const boxClass = isLight ? "p-4 rounded-xl border border-slate-200 bg-white" : "p-4 rounded-xl bg-slate-900 border border-slate-800";
+    const boxClass = isLight ? "p-4 rounded-xl frost-panel" : "p-4 rounded-xl bg-slate-900 border border-slate-800";
     if (visibleSessions.length === 0) {
       container.innerHTML = isLight ? '<div class="' + boxClass + '">' + '<div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-200">' + '<h3 class="text-xs font-bold text-slate-900">Security Risk Trendline</h3>' + '<span class="text-[11px] font-mono text-slate-500">0 sessions</span>' + "</div>" + '<p class="text-xs text-slate-600">No prior scan sessions recorded yet. Run scans across edits to track risk score improvements over time.</p>' + "</div>" : '<div class="' + boxClass + '">' + '<div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-800">' + '<h3 class="text-xs font-semibold text-slate-200 tracking-wide">Security Risk Trendline</h3>' + '<span class="text-[11px] font-mono text-slate-500">0 sessions</span>' + "</div>" + '<p class="text-xs text-slate-400">No prior scan sessions recorded yet. Run scans across edits to track risk score improvements over time.</p>' + "</div>";
       return;
@@ -313,10 +313,10 @@
     const prev = visibleSessions.length >= 2 ? visibleSessions[visibleSessions.length - 2] : null;
     const deltaPrev = prev ? latest.riskScore - prev.riskScore : 0;
     const deltaOverall = latest.riskScore - first.riskScore;
-    let trendStroke = isLight ? "#0e7490" : "#22d3ee";
-    let trendFillColor = isLight ? "#0891b2" : "#22d3ee";
+    let trendStroke = isLight ? "#ea580c" : "#22d3ee";
+    let trendFillColor = isLight ? "#f97316" : "#06b6d4";
     let deltaLabelText = `Baseline · ${latest.riskScore}/100`;
-    let deltaClass = isLight ? "text-slate-700 border-slate-200 bg-slate-50" : "text-slate-300 border-slate-700 bg-slate-800";
+    let deltaClass = isLight ? "text-orange-800 border-orange-200 bg-orange-50" : "text-slate-300 border-slate-700 bg-slate-800";
     if (prev) {
       if (deltaPrev < 0) {
         trendStroke = isLight ? "#059669" : "#10b981";

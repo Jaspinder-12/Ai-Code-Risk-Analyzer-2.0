@@ -1,10 +1,16 @@
+#[cfg(test)]
 use std::fs;
+#[cfg(test)]
 use std::io::Write;
+#[cfg(test)]
 use std::path::Path;
 
+#[cfg(test)]
 use zip::write::SimpleFileOptions;
+#[cfg(test)]
 use zip::{CompressionMethod, ZipWriter};
 
+#[cfg(test)]
 const INCLUDE_FILES: &[&str] = &[
     ".editorconfig",
     ".env.example",
@@ -36,7 +42,10 @@ const INCLUDE_FILES: &[&str] = &[
     "docs/security.md",
     "src/main.rs",
     "src/config.rs",
+    "src/diagnostics.rs",
+    "src/handlers.rs",
     "src/models.rs",
+    "src/view_models.rs",
     "src/errors.rs",
     "src/cwe/mod.rs",
     "src/attack_mapping/mod.rs",
@@ -81,6 +90,7 @@ const INCLUDE_FILES: &[&str] = &[
     "eslint.config.mjs",
 ];
 
+#[cfg(test)]
 const HOW_TO_UPLOAD_MD: &str = r#"# AI Code Risk Analyzer (Full-Stack Rust) - Clean Fork & Upload Guide
 
 This archive contains only clean, secret-free source code, templates, docs, and CI checks for **AI Code Risk Analyzer (AICodeRisk)**. Compiled binaries (`bin/`), `.env`, and `firebase-applet-config.json` are excluded by `.gitignore` and never packaged in this ZIP.
@@ -116,6 +126,8 @@ If an earlier commit exposed an API key or compiled binary:
 2. Run a fresh-clone `git filter-repo` dry-run and rewrite removing `firebase-applet-config.json` and `bin/ai_code_risk_analyzer`, verify `--all --full-history`, force-push all branches/tags, and re-clone before closing the GitHub Secret Scanning alert.
 "#;
 
+#[cfg(test)]
+#[allow(dead_code)]
 pub fn generate_project_zip_buffer() -> Result<Vec<u8>, String> {
     let mut cursor = std::io::Cursor::new(Vec::new());
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);

@@ -11,7 +11,7 @@ use crate::remediation::enrich_vulnerability;
 use crate::scoring::deduplicate_findings;
 use crate::secrets::{redact_secrets_in_text, scan_secrets};
 
-pub use crate::parsers::{language_code_fence, language_display_name};
+pub use crate::parsers::language_display_name;
 
 pub struct StaticPipelineOutput {
     pub language_slug: &'static str,

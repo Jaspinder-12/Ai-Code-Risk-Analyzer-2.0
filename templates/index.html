@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en"{% if mode != "classic" %} class="dark"{% endif %}>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -18,14 +18,14 @@
   <script src="/static/risk-trendline.js" defer></script>
   <script type="module" src="/static/firebase-client.js"></script>
 </head>
-<body class="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans antialiased">
+<body class="min-h-screen {% if mode == "classic" %}solar-frost-body text-slate-900{% else %}bg-slate-950 text-slate-100{% endif %} flex flex-col font-sans antialiased">
   <!-- Top Bar (Three-Zone Contract) -->
-  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30 px-4 lg:px-8 py-3 flex items-center justify-between gap-8">
+  <header class="{% if mode == "classic" %}frost-header{% else %}border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md{% endif %} sticky top-0 z-30 px-4 lg:px-8 py-3 flex items-center justify-between gap-8">
     <!-- Zone 1: Borderless Integrated Brand Lockup -->
-    <a href="/" class="brand-lockup text-lg whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded-lg">
+    <a href="/" class="brand-lockup text-lg whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 {% if mode == "classic" %}focus-visible:ring-orange-500{% else %}focus-visible:ring-cyan-500{% endif %} rounded-lg">
       <img
-        src="/static/logo.png"
-        alt="AICodeRisk security emblem"
+        src="{% if mode == "classic" %}/assets/aistudio/icon_old_efbc8d2f.png{% else %}/static/logo.png{% endif %}"
+        alt="AICodeRisk shield emblem"
         width="32"
         height="32"
         referrerpolicy="no-referrer"
@@ -33,7 +33,7 @@
         onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';"
       />
       <span style="display:none" class="w-8 h-8 items-center justify-center shrink-0" aria-hidden="true">
-        <svg class="w-7 h-7 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <svg class="w-7 h-7 {% if mode == "classic" %}text-orange-600{% else %}text-cyan-400{% endif %}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 3 4.5 6.5v5.25c0 5.1 3.2 9.75 7.5 11.25 4.3-1.5 7.5-6.15 7.5-11.25V6.5L12 3Z"/>
           <path stroke-linecap="round" stroke-linejoin="round" d="m9.5 11-1.75 1.5L9.5 14m5-3 1.75 1.5L14.5 14m-2-3.5-1 4"/>
         </svg>
@@ -42,10 +42,11 @@
     </a>
 
     <!-- Zone 2: Concise Navigation Links -->
-    <nav class="hidden md:flex items-center gap-6 text-xs font-medium text-slate-300">
-      <a href="/?mode=modern" class="hover:text-white transition-colors whitespace-nowrap shrink-0 {% if mode == "modern" %}text-cyan-400 font-semibold{% endif %}">Workbench</a>
-      <a href="/?mode=classic" class="hover:text-white transition-colors whitespace-nowrap shrink-0 {% if mode == "classic" %}text-cyan-400 font-semibold{% endif %}">Classic View</a>
-      <button type="button" onclick="openUploadModal()" class="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer">Upload Guide</button>
+    <nav class="hidden md:flex items-center gap-6 text-xs font-medium {% if mode == "classic" %}text-slate-600{% else %}text-slate-400{% endif %}">
+      <a href="/?mode=modern" class="{% if mode == "classic" %}hover:text-slate-900{% else %}hover:text-slate-200{% endif %} transition-colors whitespace-nowrap shrink-0 {% if mode == "modern" %}text-cyan-400 font-semibold{% endif %}">Workbench</a>
+      <a href="/?mode=classic" class="{% if mode == "classic" %}hover:text-slate-900 text-orange-700 font-semibold{% else %}hover:text-slate-200{% endif %} transition-colors whitespace-nowrap shrink-0 {% if mode == "classic" %}text-orange-700 font-semibold{% endif %}">Classic View</a>
+      <a href="/?mode=mobile" class="{% if mode == "classic" %}hover:text-slate-900{% else %}hover:text-slate-200{% endif %} transition-colors whitespace-nowrap shrink-0 {% if mode == "mobile" %}text-cyan-400 font-semibold{% endif %}">Mobile Mode</a>
+      <button type="button" onclick="openUploadModal()" class="{% if mode == "classic" %}hover:text-slate-900{% else %}hover:text-slate-200{% endif %} transition-colors whitespace-nowrap shrink-0 cursor-pointer">Upload Guide</button>
     </nav>
 
     <!-- Zone 3: Account Sync & Primary Action -->
@@ -55,7 +56,7 @@
           type="button"
           id="google-signin-btn"
           onclick="window.firebaseSignInWithGoogle && window.firebaseSignInWithGoogle()"
-          class="px-3 py-2 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5"
+          class="px-3 py-2 text-xs font-medium {% if mode == "classic" %}text-slate-800 bg-white hover:bg-slate-100 border border-slate-300{% else %}text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700{% endif %} rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5"
         >
           <span>Sign in with Google</span>
         </button>
@@ -64,24 +65,24 @@
         href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0"
         target="_blank"
         rel="noopener noreferrer"
-        class="px-4 py-2 text-xs font-semibold text-white bg-cyan-600 hover:bg-cyan-500 rounded-lg transition-colors whitespace-nowrap shrink-0"
+        class="px-4 py-2 text-xs font-semibold rounded-lg {% if mode == "classic" %}frost-cta-orange{% else %}bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm transition-colors{% endif %} whitespace-nowrap shrink-0"
       >GitHub Repo</a>
     </div>
   </header>
 
   <!-- Inline Non-Blocking Workbench Notice Banner -->
-  <div id="workbench-notice-banner" class="hidden bg-amber-950/60 border-b border-amber-500/40 px-4 lg:px-8 py-2 text-xs text-amber-200 flex items-center justify-between gap-3">
+  <div id="workbench-notice-banner" class="hidden {% if mode == "classic" %}bg-orange-50 border-b border-orange-200 text-orange-900{% else %}bg-amber-950/60 border-b border-amber-500/30 text-amber-200{% endif %} px-4 lg:px-8 py-2 text-xs flex items-center justify-between gap-3">
     <div class="flex items-center gap-2 flex-wrap">
       <span id="workbench-notice-text"></span>
-      <a id="workbench-notice-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-cyan-300 underline font-medium"></a>
+      <a id="workbench-notice-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden {% if mode == "classic" %}text-orange-800 font-semibold{% else %}text-cyan-300 font-medium{% endif %} underline"></a>
     </div>
-    <button type="button" onclick="document.getElementById('workbench-notice-banner').classList.add('hidden')" class="text-amber-300 hover:text-white px-2 py-0.5 rounded cursor-pointer">&#x2715;</button>
+    <button type="button" onclick="document.getElementById('workbench-notice-banner').classList.add('hidden')" class="{% if mode == "classic" %}text-orange-700 hover:text-orange-900{% else %}text-amber-300 hover:text-white{% endif %} px-2 py-0.5 rounded cursor-pointer">&#x2715;</button>
   </div>
 
   {% if mode == "classic" %}
   <!-- Classic Light Audit Sheet View -->
   <main class="flex-1 max-w-5xl w-full mx-auto p-4 md:p-8">
-    <div class="bg-white text-slate-900 rounded-xl p-6 md:p-8 shadow-sm border border-slate-200 flex flex-col gap-6">
+    <div class="frost-panel text-slate-900 rounded-xl p-6 md:p-8 flex flex-col gap-6">
       <div class="border-b border-slate-200 pb-4 flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h2 class="text-2xl font-bold text-slate-900 tracking-tight">AICodeRisk: Security Audit Sheet</h2>
@@ -94,14 +95,14 @@
           onclick="openHistoryDrawer()"
           aria-controls="history-drawer"
           aria-expanded="false"
-          class="text-xs px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 font-medium"
+          class="text-xs px-3 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 font-medium"
           title="View saved local and cloud scan history"
         >
-          <svg class="w-4 h-4 text-cyan-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg class="w-4 h-4 text-orange-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
           </svg>
           <span>History</span>
-          <span id="history-count-label" class="font-mono text-cyan-800 tabular-nums">(0)</span>
+          <span id="history-count-label" class="font-mono text-orange-700 tabular-nums">(0)</span>
         </button>
       </div>
 
@@ -122,7 +123,7 @@
                 id="classic-preset-select"
                 onchange="if (this.value) loadClassicPreset(this.value)"
                 aria-label="Load vulnerability test sample"
-                class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-cyan-500 cursor-pointer"
+                class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
               >
                 <option value="">Choose sample...</option>
                 {% for preset in presets %}
@@ -138,7 +139,7 @@
                 name="language"
                 onchange="onLanguageChange(this.value)"
                 aria-label="Source language"
-                class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-cyan-500 cursor-pointer"
+                class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
               >
                 <option value="auto">Auto-detect</option>
                 <option value="python" {% if initial_language == "python" %}selected{% endif %}>Python</option>
@@ -166,7 +167,7 @@
                 name="file_path"
                 value="{{ initial_filename }}"
                 placeholder="e.g. app.py or .github/workflows/ci.yml"
-                class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>
           </div>
@@ -192,14 +193,13 @@
           rows="13"
           spellcheck="false"
           oninput="syncEditorLineNumbers()"
-          onkeydown="if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); htmx.trigger('#classic-editor-form', 'submit'); }"
           placeholder="Paste Python, JavaScript/TypeScript, Rust, Go, Java, PHP, CI/CD, or manifest code here..."
-          class="w-full font-mono text-xs md:text-sm p-4 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500 leading-6"
+          class="w-full font-mono text-xs md:text-sm p-4 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500 leading-6"
         >{{ initial_code }}</textarea>
 
         <div class="flex items-center justify-between gap-4 flex-wrap">
           <div class="flex items-center gap-3 flex-wrap">
-            <button type="submit" class="px-5 py-2 bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg text-sm font-semibold shadow-sm transition cursor-pointer whitespace-nowrap shrink-0">
+            <button type="submit" class="px-5 py-2 frost-cta-orange rounded-lg text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0">
               Analyze Code
             </button>
             <span id="classic-spinner" class="htmx-indicator text-slate-600 italic text-xs">Analyzing source code... Please wait.</span>
@@ -219,12 +219,94 @@
     </div>
   </main>
   {% else %}
+    {% if mode == "mobile" %}
+  <!-- Mobile Simulator Mode View -->
+  <main class="flex-1 bg-slate-950 p-4 md:p-8 flex flex-col items-center justify-center">
+    <div class="mb-3 flex items-center justify-between gap-3 max-w-sm w-full px-2 text-xs text-slate-400">
+      <span class="font-mono">AICodeRisk Mobile Simulator</span>
+      <button type="button" onclick="toggleMobileDeviceFrame(this)" class="px-2.5 py-1 rounded bg-slate-800 text-cyan-300 border border-slate-700 text-[11px] font-medium transition cursor-pointer">Toggle Device Frame</button>
+    </div>
+
+    <!-- Smartphone Device Frame -->
+    <div id="mobile-device-frame" class="w-full max-w-[420px] h-[820px] bg-slate-900 rounded-[44px] border-[10px] border-slate-800 shadow-2xl flex flex-col overflow-hidden relative transition-all">
+      <!-- Phone Status Bar -->
+      <div class="bg-slate-950 px-6 py-2 text-[10px] font-mono text-slate-400 flex items-center justify-between shrink-0 select-none border-b border-slate-800/60">
+        <span>9:41</span>
+        <div class="w-24 h-4 bg-slate-900 rounded-full mx-auto flex items-center justify-center">
+          <div class="w-2 h-2 rounded-full bg-slate-800"></div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span>5G</span>
+          <div class="w-4 h-2.5 border border-slate-400 rounded-sm p-0.5 flex items-center">
+            <div class="w-full h-full bg-slate-400 rounded-2xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phone Scrollable Content -->
+      <div class="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
+        <!-- Presets Bar -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-lg">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-300 tracking-wide">Test Templates</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            {% for preset in presets %}
+            <button
+              type="button"
+              onclick="loadClassicPreset('{{ preset.id }}')"
+              class="text-[11px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+            >{{ preset.name }}</button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Mobile Editor Section -->
+        <form
+          id="editor-section-mobile"
+          hx-post="/htmx/analyze"
+          hx-target="#results-panel"
+          hx-swap="innerHTML"
+          hx-indicator="#scan-indicator-mobile"
+          class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col shadow-xl"
+        >
+          <div class="bg-slate-950 px-3 py-2 border-b border-slate-800 flex items-center justify-between text-xs">
+            <span id="editor-filename" class="font-mono text-slate-300 font-medium">{{ initial_filename }}</span>
+            <span id="scan-indicator-mobile" class="htmx-indicator text-cyan-400 font-mono text-[11px]">Scanning...</span>
+          </div>
+          <div class="p-3 flex flex-col gap-2">
+            <textarea
+              id="code-textarea"
+              name="code"
+              rows="10"
+              spellcheck="false"
+              oninput="syncEditorLineNumbers()"
+              class="w-full font-mono text-xs p-3 bg-slate-950 border border-slate-800 rounded-lg text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-500 leading-5"
+            >{{ initial_code }}</textarea>
+            <div class="flex items-center justify-between gap-2">
+              <input id="editor-file-path" type="text" name="file_path" value="{{ initial_filename }}" class="px-2 py-1 bg-slate-950 border border-slate-800 rounded text-[11px] font-mono text-slate-300 w-36" />
+              <span id="editor-stats" class="text-[10px] text-slate-500 font-mono tabular-nums">({{ initial_lines.len() }} lines)</span>
+              <button type="submit" class="px-4 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-semibold transition cursor-pointer">Analyze</button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Mobile Results Panel Container -->
+        <div id="results-panel" class="flex flex-col gap-4">
+          <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 text-center text-xs text-slate-400">
+            Mobile Audit Ready. Tap Analyze above.
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  {% else %}
   <!-- Modern Interactive Rust Security Workbench -->
   <main class="flex-1 p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-7xl mx-auto w-full">
     <!-- Left Column: Code Editor & Presets -->
     <div class="lg:col-span-7 flex flex-col gap-4">
       <!-- Presets Bar -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-lg">
         <div class="flex items-center justify-between mb-2">
           <span class="text-xs font-semibold text-slate-300 tracking-wide">Test Vulnerability Templates</span>
           <span class="text-[11px] text-slate-500">Click to load multi-language sample</span>
@@ -236,7 +318,7 @@
             hx-get="/htmx/preset/{{ preset.id }}"
             hx-target="#editor-section"
             hx-swap="outerHTML"
-            class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 transition cursor-pointer whitespace-nowrap shrink-0"
+            class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 hover:border-cyan-500/40 transition cursor-pointer whitespace-nowrap shrink-0"
             title="{{ preset.description }}"
           >{{ preset.name }} · {{ preset.language_badge() }}</button>
           {% endfor %}
@@ -250,13 +332,13 @@
         hx-target="#results-panel"
         hx-swap="innerHTML"
         hx-indicator="#scan-indicator"
-        class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col flex-1"
+        class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col flex-1 shadow-xl"
       >
         <!-- Editor Header -->
-        <div class="bg-slate-950/60 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2">
+        <div class="bg-slate-950/80 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2">
           <div class="flex items-center gap-2">
-            <span id="editor-filename" class="text-xs font-mono font-medium text-slate-200">{{ initial_filename }}</span>
-            <span id="editor-stats" class="text-[11px] text-slate-400 font-mono tabular-nums">({{ initial_lines.len() }} lines)</span>
+            <span id="editor-filename" class="text-xs font-mono font-semibold text-slate-200">{{ initial_filename }}</span>
+            <span id="editor-stats" class="text-[11px] text-slate-500 font-mono tabular-nums">({{ initial_lines.len() }} lines)</span>
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
@@ -266,7 +348,7 @@
               name="language"
               onchange="onLanguageChange(this.value)"
               aria-label="Source language"
-              class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 focus:outline-none focus:border-cyan-500/60 transition cursor-pointer"
+              class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 transition cursor-pointer"
             >
               <option value="auto">Auto-detect</option>
               <option value="python" {% if initial_language == "python" %}selected{% endif %}>Python</option>
@@ -290,7 +372,7 @@
               onclick="openHistoryDrawer()"
               aria-controls="history-drawer"
               aria-expanded="false"
-              class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
+              class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
               title="View recent security scan history"
             >
               <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -303,12 +385,12 @@
             <button
               type="button"
               onclick="document.getElementById('source-file-input').click()"
-              class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+              class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
             >Upload File</button>
             <button
               type="button"
               onclick="clearEditor()"
-              class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-rose-300 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+              class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
             >Clear</button>
           </div>
         </div>
@@ -326,21 +408,20 @@
             name="code"
             spellcheck="false"
             oninput="syncEditorLineNumbers()"
-            onkeydown="if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); htmx.trigger('#editor-section', 'submit'); }"
             placeholder="Paste source code (Python, JS/TS, Rust, Go, Java, PHP, C/C++) to inspect for security vulnerabilities..."
             class="flex-1 bg-transparent text-slate-200 p-3 leading-6 font-mono text-xs md:text-sm resize-none focus:outline-none overflow-y-auto selection:bg-cyan-500/30"
           >{{ initial_code }}</textarea>
         </div>
 
         <!-- Editor Footer -->
-        <div class="bg-slate-900 px-4 py-3 border-t border-slate-800 flex items-center justify-between flex-wrap gap-3">
-          <div class="text-xs text-slate-400">
+        <div class="bg-slate-950/80 px-4 py-3 border-t border-slate-800 flex items-center justify-between flex-wrap gap-3">
+          <div class="text-xs text-slate-500">
             Multi-Language Static Scanner · Gemini 4 Hydrogen
           </div>
 
           <button
             type="submit"
-            class="flex items-center gap-2 px-5 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-sm transition cursor-pointer whitespace-nowrap shrink-0"
+            class="flex items-center gap-2 px-5 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-sm shadow-sm transition cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>Run Security Audit</span>
           </button>
@@ -350,7 +431,7 @@
 
     <!-- Right Column: Analysis Results Panel -->
     <div class="lg:col-span-5 flex flex-col gap-4 relative">
-      <div id="scan-indicator" class="htmx-indicator bg-slate-900 border border-slate-800 rounded-xl p-8 flex flex-col items-center justify-center text-center min-h-[200px]">
+      <div id="scan-indicator" class="htmx-indicator bg-slate-900/90 border border-slate-800 rounded-xl p-8 flex flex-col items-center justify-center text-center min-h-[200px] shadow-xl">
         <div class="w-12 h-12 rounded-full border-4 border-cyan-500/20 border-t-cyan-500 animate-spin mb-3"></div>
         <div class="text-sm font-semibold text-slate-200">Analyzing Source Code...</div>
         <p class="text-xs text-slate-400 mt-1">Running multi-language static rules and Gemini AI audit.</p>
@@ -361,6 +442,7 @@
       </div>
     </div>
   </main>
+    {% endif %}
   {% endif %}
 
   <!-- Slide-Over Local & Cloud Scan History Drawer (Shared Across Workbench & Classic View) -->
@@ -370,12 +452,12 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="history-drawer-title"
-    class="history-drawer bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col"
+    class="history-drawer {% if mode == "classic" %}frost-panel border-l border-slate-200{% else %}bg-slate-900 border-l border-slate-800{% endif %} shadow-2xl flex flex-col"
   >
-    <div class="px-5 py-4 border-b border-slate-800 bg-slate-950/70 flex items-center justify-between gap-3">
+    <div class="px-5 py-4 border-b {% if mode == "classic" %}border-slate-200 bg-white/90{% else %}border-slate-800 bg-slate-950/60{% endif %} flex items-center justify-between gap-3">
       <div>
-        <h2 id="history-drawer-title" class="text-sm font-semibold text-white">Recent Scans</h2>
-        <div id="history-drawer-meta" class="text-xs text-slate-400 font-mono tabular-nums mt-0.5">0 saved locally</div>
+        <h2 id="history-drawer-title" class="text-sm font-bold {% if mode == "classic" %}text-slate-900{% else %}text-slate-200{% endif %}">Recent Scans</h2>
+        <div id="history-drawer-meta" class="text-xs {% if mode == "classic" %}text-slate-500{% else %}text-slate-400{% endif %} font-mono tabular-nums mt-0.5">0 saved locally</div>
       </div>
 
       <div class="flex items-center gap-2">
@@ -383,14 +465,14 @@
           type="button"
           id="history-clear-btn"
           onclick="clearScanHistory()"
-          class="hidden text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-rose-300 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+          class="hidden text-xs px-2.5 py-1 rounded-lg {% if mode == "classic" %}bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border-slate-300{% else %}bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border-slate-700{% endif %} border transition cursor-pointer whitespace-nowrap shrink-0"
         >Clear</button>
         <button
           type="button"
           id="history-close-btn"
           onclick="closeHistoryDrawer()"
           aria-label="Close scan history drawer"
-          class="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+          class="{% if mode == "classic" %}text-slate-500 hover:text-slate-900 hover:bg-slate-100{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800{% endif %} px-2 py-1 rounded-lg transition cursor-pointer"
         >&#x2715;</button>
       </div>
     </div>
@@ -399,15 +481,15 @@
   </aside>
 
   <!-- Quiet Footer -->
-  <footer class="border-t border-slate-800/80 bg-slate-900/60 py-3 px-6 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+  <footer class="border-t {% if mode == "classic" %}border-slate-200 bg-white/75 backdrop-blur-md text-slate-600{% else %}border-slate-800/80 bg-slate-950/60 text-slate-500{% endif %} py-3 px-6 text-xs flex flex-wrap items-center justify-between gap-2">
     <div>
       <span>AICodeRisk</span>
       <span class="mx-1.5">·</span>
-      <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline">
+      <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0" target="_blank" rel="noopener noreferrer" class="{% if mode == "classic" %}text-orange-700 font-medium{% else %}text-cyan-400{% endif %} hover:underline">
         Jaspinder-12/Ai-Code-Risk-Analyzer-2.0
       </a>
     </div>
-    <div class="flex items-center gap-3 font-mono text-[11px]">
+    <div class="flex items-center gap-3 font-mono text-[11px] {% if mode == "classic" %}text-slate-500{% endif %}">
       <span>POST /api/analyze</span>
       <span>·</span>
       <span>Full-Stack Rust (Axum + HTMX)</span>
@@ -416,29 +498,29 @@
 
   <!-- Manual Upload & Pull Request Guide Modal -->
   <div id="upload-guide-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col">
-      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+    <div class="{% if mode == "classic" %}frost-panel{% else %}bg-slate-900 border border-slate-800{% endif %} rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col">
+      <div class="px-6 py-4 border-b {% if mode == "classic" %}border-slate-200 bg-white/90{% else %}border-slate-800 bg-slate-950/60{% endif %} flex items-center justify-between">
         <div>
-          <h3 class="font-semibold text-white text-sm">Clone &amp; Contribute via GitHub Fork</h3>
-          <p class="text-xs text-slate-400">Clean fork &amp; Pull Request workflow (excludes secrets and binaries)</p>
+          <h3 class="font-bold {% if mode == "classic" %}text-slate-900{% else %}text-slate-200{% endif %} text-sm">Clone &amp; Contribute via GitHub Fork</h3>
+          <p class="text-xs {% if mode == "classic" %}text-slate-600{% else %}text-slate-400{% endif %}">Clean fork &amp; Pull Request workflow (excludes secrets and binaries)</p>
         </div>
-        <button type="button" onclick="closeUploadModal()" class="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-slate-800 transition cursor-pointer">✕</button>
+        <button type="button" onclick="closeUploadModal()" class="{% if mode == "classic" %}text-slate-500 hover:text-slate-900 hover:bg-slate-100{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800{% endif %} px-2 py-1 rounded-lg transition cursor-pointer">✕</button>
       </div>
 
-      <div class="p-6 overflow-y-auto space-y-4 text-xs text-slate-300">
-        <div class="p-3 bg-cyan-950/30 border border-cyan-800/40 rounded-xl text-cyan-200">
-          <strong>Clean Source Repository:</strong> Local configs (<code class="px-1 py-0.5 bg-slate-900 rounded">.env</code>, <code class="px-1 py-0.5 bg-slate-900 rounded">firebase-applet-config.json</code>) and compiled binaries (<code class="px-1 py-0.5 bg-slate-900 rounded">bin/</code>) are gitignored automatically.
+      <div class="p-6 overflow-y-auto space-y-4 text-xs {% if mode == "classic" %}text-slate-700{% else %}text-slate-300{% endif %}">
+        <div class="p-3 {% if mode == "classic" %}bg-orange-50 border border-orange-200 text-orange-900{% else %}bg-cyan-950/30 border border-cyan-500/30 text-cyan-200{% endif %} rounded-xl">
+          <strong>Clean Source Repository:</strong> Local configs (<code class="px-1 py-0.5 {% if mode == "classic" %}bg-white border border-orange-200 text-orange-800{% else %}bg-slate-800 text-cyan-300{% endif %} rounded">.env</code>, <code class="px-1 py-0.5 {% if mode == "classic" %}bg-white border border-orange-200 text-orange-800{% else %}bg-slate-800 text-cyan-300{% endif %} rounded">firebase-applet-config.json</code>) and compiled binaries (<code class="px-1 py-0.5 {% if mode == "classic" %}bg-white border border-orange-200 text-orange-800{% else %}bg-slate-800 text-cyan-300{% endif %} rounded">bin/</code>) are gitignored automatically.
         </div>
 
         <ol class="space-y-2.5 list-decimal list-inside">
-          <li>Fork <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0" target="_blank" rel="noopener noreferrer" class="text-cyan-400 underline font-mono">github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0</a> to your GitHub account.</li>
-          <li>Clone your fork locally and copy <code class="px-1 py-0.5 bg-slate-800 rounded text-cyan-300">.env.example</code> to <code class="px-1 py-0.5 bg-slate-800 rounded text-cyan-300">.env</code> with your own keys.</li>
-          <li>Push from a clean branch on your fork and open a Pull Request (never commit <code class="px-1 py-0.5 bg-slate-800 rounded text-cyan-300">bin/</code> or runtime key files).</li>
+          <li>Fork <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0" target="_blank" rel="noopener noreferrer" class="{% if mode == "classic" %}text-orange-700{% else %}text-cyan-400{% endif %} underline font-mono">github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0</a> to your GitHub account.</li>
+          <li>Clone your fork locally and copy <code class="px-1 py-0.5 {% if mode == "classic" %}bg-slate-100 text-orange-800{% else %}bg-slate-800 text-cyan-300{% endif %} rounded">.env.example</code> to <code class="px-1 py-0.5 {% if mode == "classic" %}bg-slate-100 text-orange-800{% else %}bg-slate-800 text-cyan-300{% endif %} rounded">.env</code> with your own keys.</li>
+          <li>Push from a clean branch on your fork and open a Pull Request (never commit <code class="px-1 py-0.5 {% if mode == "classic" %}bg-slate-100 text-orange-800{% else %}bg-slate-800 text-cyan-300{% endif %} rounded">bin/</code> or runtime key files).</li>
         </ol>
 
         <div>
-          <div class="font-semibold text-white mb-1">Clean Fork &amp; Pull Request via Git CLI:</div>
-          <pre class="p-3 bg-slate-950 rounded-lg border border-slate-800 font-mono text-[11px] text-cyan-300 overflow-x-auto">gh repo fork Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --clone
+          <div class="font-semibold {% if mode == "classic" %}text-slate-900{% else %}text-slate-200{% endif %} mb-1">Clean Fork &amp; Pull Request via Git CLI:</div>
+          <pre class="p-3 bg-slate-950 rounded-lg border border-slate-800 font-mono text-[11px] {% if mode == "classic" %}text-orange-300{% else %}text-cyan-300{% endif %} overflow-x-auto">gh repo fork Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --clone
 cd Ai-Code-Risk-Analyzer-2.0
 git checkout --orphan clean-sync
 git add .
@@ -448,14 +530,16 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
         </div>
       </div>
 
-      <div class="px-6 py-3 border-t border-slate-800 bg-slate-950/80 flex items-center justify-between">
-        <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0" target="_blank" rel="noopener noreferrer" class="text-xs text-cyan-400 hover:text-cyan-300 font-medium">Open GitHub Repo</a>
-        <button type="button" onclick="closeUploadModal()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-medium cursor-pointer">Close</button>
+      <div class="px-6 py-3 border-t {% if mode == "classic" %}border-slate-200 bg-white/90{% else %}border-slate-800 bg-slate-950/60{% endif %} flex items-center justify-between">
+        <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0" target="_blank" rel="noopener noreferrer" class="text-xs {% if mode == "classic" %}text-orange-700 hover:text-orange-800 font-semibold{% else %}text-cyan-400 hover:text-cyan-300 font-medium{% endif %}">Open GitHub Repo</a>
+        <button type="button" onclick="closeUploadModal()" class="px-4 py-1.5 {% if mode == "classic" %}bg-white hover:bg-slate-100 text-slate-800 border border-slate-300{% else %}bg-slate-800 hover:bg-slate-700 text-slate-200{% endif %} rounded-lg text-xs font-medium cursor-pointer">Close</button>
       </div>
     </div>
   </div>
 
   <script>
+    const IS_CLASSIC_MODE = {% if mode == "classic" %}true{% else %}false{% endif %};
+
     function syncEditorLineNumbers(highlightLine) {
       const textarea = document.getElementById('code-textarea');
       const gutter = document.getElementById('line-numbers-gutter');
@@ -465,8 +549,9 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       if (stats) stats.textContent = '(' + lines.length + ' lines, ' + textarea.value.length + ' chars)';
       if (!gutter) return;
       let html = '';
+      const activeLineClass = IS_CLASSIC_MODE ? 'leading-6 text-orange-400 font-bold' : 'leading-6 text-cyan-400 font-bold';
       for (let i = 1; i <= lines.length; i++) {
-        const cls = highlightLine === i ? 'leading-6 text-cyan-300 font-bold' : 'leading-6 text-slate-600';
+        const cls = highlightLine === i ? activeLineClass : 'leading-6 text-slate-600';
         html += '<div class="' + cls + '" data-line="' + i + '">' + i + '</div>';
       }
       gutter.innerHTML = html;
@@ -735,11 +820,15 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
 
     function copyAuditJson(btn) {
       const raw = btn.getAttribute('data-json');
-      if (!raw) return;
+      if (!raw || !navigator.clipboard) return;
       navigator.clipboard.writeText(raw).then(() => {
         const orig = btn.textContent;
         btn.textContent = 'Copied';
         setTimeout(() => { btn.textContent = orig; }, 1600);
+      }).catch(() => {
+        if (typeof window.showWorkbenchNotice === 'function') {
+          window.showWorkbenchNotice('Clipboard copy was blocked by the browser.');
+        }
       });
     }
 
@@ -753,12 +842,12 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       });
       document.querySelectorAll('#classic-results [data-cwe-trigger]').forEach(function(b) {
         b.setAttribute('aria-expanded', 'false');
-        b.classList.remove('bg-cyan-100', 'border-cyan-300');
+        b.classList.remove('bg-orange-100', 'border-orange-300');
       });
       if (willOpen) {
         panel.removeAttribute('hidden');
         triggerBtn.setAttribute('aria-expanded', 'true');
-        triggerBtn.classList.add('bg-cyan-100', 'border-cyan-300');
+        triggerBtn.classList.add('bg-orange-100', 'border-orange-300');
       }
     }
 
@@ -770,7 +859,7 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
         const trigger = document.querySelector('[aria-controls="' + panel.id + '"]');
         if (trigger) {
           trigger.setAttribute('aria-expanded', 'false');
-          trigger.classList.remove('bg-cyan-100', 'border-cyan-300');
+          trigger.classList.remove('bg-orange-100', 'border-orange-300');
           trigger.focus();
         }
       }
@@ -782,7 +871,7 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       });
       document.querySelectorAll('#classic-results [data-cwe-trigger]').forEach(function(b) {
         b.setAttribute('aria-expanded', 'false');
-        b.classList.remove('bg-cyan-100', 'border-cyan-300');
+        b.classList.remove('bg-orange-100', 'border-orange-300');
       });
       const legendBox = document.querySelector('#classic-results [data-cwe-legend-box]');
       if (legendBox) {
@@ -793,7 +882,7 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
         }
         legendBox.querySelectorAll('[data-cwe-legend-btn]').forEach(function(b) {
           b.setAttribute('aria-expanded', 'false');
-          b.classList.remove('bg-cyan-50', 'border-cyan-300', 'font-bold');
+          b.classList.remove('bg-orange-50', 'border-orange-300', 'font-bold');
         });
       }
     }
@@ -807,7 +896,7 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
 
       box.querySelectorAll('[data-cwe-legend-btn]').forEach(function(b) {
         b.setAttribute('aria-expanded', 'false');
-        b.classList.remove('bg-cyan-50', 'border-cyan-300', 'font-bold');
+        b.classList.remove('bg-orange-50', 'border-orange-300', 'font-bold');
       });
 
       if (wasActive) {
@@ -825,13 +914,13 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       const findingNoun = ccount === 1 ? 'finding' : 'findings';
 
       btn.setAttribute('aria-expanded', 'true');
-      btn.classList.add('bg-cyan-50', 'border-cyan-300', 'font-bold');
+      btn.classList.add('bg-orange-50', 'border-orange-300', 'font-bold');
 
       detail.innerHTML =
         '<div class="flex items-start justify-between gap-2 mb-1">' +
-          '<div class="font-semibold text-cyan-900">' +
+          '<div class="font-semibold text-orange-900">' +
             '<span class="font-mono">' + escapeHtml(cid) + '</span>' +
-            (cname ? '<span aria-hidden="true" class="mx-1 text-cyan-700">&middot;</span><span>' + escapeHtml(cname) + '</span>' : '') +
+            (cname ? '<span aria-hidden="true" class="mx-1 text-orange-700">&middot;</span><span>' + escapeHtml(cname) + '</span>' : '') +
           '</div>' +
           '<button type="button" onclick="closeAllClassicCweExplanations()" aria-label="Close CWE legend explanation" class="text-slate-500 hover:text-slate-900 px-1.5 py-0.5 rounded hover:bg-slate-100 transition cursor-pointer shrink-0">&#x2715;</button>' +
         '</div>' +
@@ -840,10 +929,10 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
           '<span class="text-slate-600 font-mono tabular-nums">' + ccount + ' ' + findingNoun + ' in current scan</span>' +
           '<div class="flex items-center gap-3">' +
             (filterUrl
-              ? '<button type="button" data-cwe-legend-filter class="text-cyan-800 hover:underline font-medium cursor-pointer whitespace-nowrap">Filter to ' + escapeHtml(cid) + '</button>'
+              ? '<button type="button" data-cwe-legend-filter class="text-orange-800 hover:underline font-medium cursor-pointer whitespace-nowrap">Filter to ' + escapeHtml(cid) + '</button>'
               : '') +
             (curl
-              ? '<a href="' + escapeHtml(curl) + '" target="_blank" rel="noopener noreferrer" class="text-cyan-800 hover:underline font-medium whitespace-nowrap">MITRE Reference &#x2197;</a>'
+              ? '<a href="' + escapeHtml(curl) + '" target="_blank" rel="noopener noreferrer" class="text-orange-800 hover:underline font-medium whitespace-nowrap">MITRE Reference &#x2197;</a>'
               : '') +
           '</div>' +
         '</div>';
@@ -899,18 +988,18 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
     function setExportScope(btn, scope) {
       const menu = btn.closest('.export-menu');
       if (!menu) return;
+      const isLight = Boolean(btn.closest('#classic-results')) || IS_CLASSIC_MODE;
       const safeScope = scope === 'all' ? 'all' : 'filtered';
-      const isClassicLight = Boolean(btn.closest('#classic-results'));
       menu.querySelectorAll('[data-scope-btn]').forEach(el => {
         const active = el.getAttribute('data-scope-btn') === safeScope;
-        if (isClassicLight) {
+        if (isLight) {
           el.className = active
-            ? 'px-2 py-1 rounded text-left bg-cyan-50 text-cyan-800 font-semibold border border-cyan-300 cursor-pointer'
+            ? 'px-2 py-1 rounded text-left bg-orange-50 text-orange-800 font-semibold border border-orange-300 cursor-pointer'
             : 'px-2 py-1 rounded text-left bg-white text-slate-600 hover:text-slate-900 border border-slate-200 cursor-pointer';
         } else {
           el.className = active
-            ? 'px-2 py-1 rounded text-left bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-500/30 cursor-pointer'
-            : 'px-2 py-1 rounded text-left bg-slate-900 text-slate-400 hover:text-white border border-slate-800 cursor-pointer';
+            ? 'px-2 py-1 rounded text-left bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/40 cursor-pointer'
+            : 'px-2 py-1 rounded text-left bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-700 cursor-pointer';
         }
       });
       const linksBox = menu.querySelector('[data-export-links]');
@@ -937,6 +1026,7 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
     let activeHistoryEntryId = null;
 
     function escapeHtml(str) {
+      if (str == null) return '';
       return String(str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -1062,24 +1152,40 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       if (!box) return;
       const user = firebaseState.user;
       if (!user) {
+        const btnCls = IS_CLASSIC_MODE
+          ? 'px-3 py-2 text-xs font-medium text-slate-800 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5'
+          : 'px-3 py-2 text-xs font-medium text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5';
         box.innerHTML =
           '<button type="button" id="google-signin-btn" onclick="window.firebaseSignInWithGoogle && window.firebaseSignInWithGoogle()" ' +
-          'class="px-3 py-2 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5">' +
+          'class="' + btnCls + '">' +
           '<span>Sign in with Google</span></button>';
         return;
       }
       const displayName = escapeHtml(user.displayName || user.email || 'Account');
       const safePhotoUrl = safeHttpUrl(user.photoURL || '');
-      box.innerHTML =
-        '<div class="flex items-center gap-2 bg-slate-800/80 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs">' +
-          (safePhotoUrl
-            ? '<img src="' + escapeHtml(safePhotoUrl) + '" alt="" class="w-4 h-4 rounded shrink-0" referrerpolicy="no-referrer" />'
-            : '') +
-          '<span class="text-slate-200 font-medium whitespace-nowrap">' + displayName + '</span>' +
-          '<span class="text-[10px] font-mono text-emerald-400">Cloud Sync</span>' +
-          '<button type="button" onclick="window.firebaseSignOutUser && window.firebaseSignOutUser()" ' +
-          'class="ml-1 text-[11px] text-slate-400 hover:text-white underline cursor-pointer whitespace-nowrap">Sign out</button>' +
-        '</div>';
+      if (IS_CLASSIC_MODE) {
+        box.innerHTML =
+          '<div class="flex items-center gap-2 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">' +
+            (safePhotoUrl
+              ? '<img src="' + escapeHtml(safePhotoUrl) + '" alt="" class="w-4 h-4 rounded shrink-0" referrerpolicy="no-referrer" />'
+              : '') +
+            '<span class="text-slate-900 font-medium whitespace-nowrap">' + displayName + '</span>' +
+            '<span class="text-[10px] font-mono text-emerald-700 font-semibold">Cloud Sync</span>' +
+            '<button type="button" onclick="window.firebaseSignOutUser && window.firebaseSignOutUser()" ' +
+            'class="ml-1 text-[11px] text-slate-600 hover:text-slate-900 underline cursor-pointer whitespace-nowrap">Sign out</button>' +
+          '</div>';
+      } else {
+        box.innerHTML =
+          '<div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs">' +
+            (safePhotoUrl
+              ? '<img src="' + escapeHtml(safePhotoUrl) + '" alt="" class="w-4 h-4 rounded shrink-0" referrerpolicy="no-referrer" />'
+              : '') +
+            '<span class="text-slate-200 font-medium whitespace-nowrap">' + displayName + '</span>' +
+            '<span class="text-[10px] font-mono text-emerald-400">Cloud Sync</span>' +
+            '<button type="button" onclick="window.firebaseSignOutUser && window.firebaseSignOutUser()" ' +
+            'class="ml-1 text-[11px] text-slate-400 hover:text-slate-200 underline cursor-pointer whitespace-nowrap">Sign out</button>' +
+          '</div>';
+      }
     }
 
     function updateHistoryBadge() {
@@ -1105,21 +1211,37 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       const isActive = entry.id === activeHistoryEntryId;
       const risk = String(entry.riskLevel || 'Low');
       const riskLower = risk.toLowerCase();
-      const riskColor = (riskLower === 'high' || riskLower === 'critical')
-        ? 'text-rose-400'
-        : (riskLower === 'medium' ? 'text-amber-400' : 'text-emerald-400');
-      const cardBorder = isActive
-        ? 'border-cyan-500/60 bg-slate-800/80'
-        : 'border-slate-800 bg-slate-950/70 hover:border-slate-600';
+      const riskColor = IS_CLASSIC_MODE
+        ? ((riskLower === 'high' || riskLower === 'critical')
+          ? 'text-rose-700'
+          : (riskLower === 'medium' ? 'text-amber-800' : 'text-emerald-700'))
+        : ((riskLower === 'high' || riskLower === 'critical')
+          ? 'text-rose-400'
+          : (riskLower === 'medium' ? 'text-amber-400' : 'text-emerald-400'));
+      const cardBorder = IS_CLASSIC_MODE
+        ? (isActive ? 'border-orange-500 bg-orange-50/80' : 'border-slate-200 bg-white hover:border-orange-300')
+        : (isActive ? 'border-cyan-500/60 bg-cyan-950/20' : 'border-slate-800 bg-slate-950/60 hover:border-slate-700');
       const issueLabel = entry.vulnCount === 1 ? '1 issue' : entry.vulnCount + ' issues';
       const lineLabel = entry.lineCount === 1 ? '1 line' : entry.lineCount + ' lines';
       const timeText = formatHistoryTime(entry.timestamp);
       const langLabel = entry.language ? String(entry.language) : 'Code';
       const sourceKind = isCloud ? 'cloud' : 'local';
       const escapedEntryId = escapeHtml(entry.id || '');
-      const sourceBadge = isCloud
-        ? '<span class="text-[10px] font-mono text-emerald-400">Cloud</span>'
-        : '<span class="text-[10px] font-mono text-slate-500">Local</span>';
+      const sourceBadge = IS_CLASSIC_MODE
+        ? (isCloud
+          ? '<span class="text-[10px] font-mono text-emerald-700 font-semibold">Cloud</span>'
+          : '<span class="text-[10px] font-mono text-slate-500">Local</span>')
+        : (isCloud
+          ? '<span class="text-[10px] font-mono text-emerald-400">Cloud</span>'
+          : '<span class="text-[10px] font-mono text-slate-500">Local</span>');
+      const loadedBadge = IS_CLASSIC_MODE
+        ? (isActive ? '<span class="text-[11px] font-semibold text-orange-800">Loaded</span>' : '')
+        : (isActive ? '<span class="text-[11px] font-medium text-cyan-400">Loaded</span>' : '');
+      const metaTextCls = IS_CLASSIC_MODE ? 'text-slate-600' : 'text-slate-400';
+      const previewTextCls = IS_CLASSIC_MODE ? 'text-slate-900' : 'text-slate-200';
+      const removeBtnCls = IS_CLASSIC_MODE
+        ? 'px-2.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 border-l border-slate-200 transition cursor-pointer shrink-0 flex items-center'
+        : 'px-2.5 text-slate-500 hover:text-rose-300 hover:bg-rose-950/60 border-l border-slate-800 transition cursor-pointer shrink-0 flex items-center';
 
       return (
         '<div class="rounded-xl border transition ' + cardBorder + ' flex items-stretch overflow-hidden">' +
@@ -1128,17 +1250,17 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
               '<span class="text-xs font-semibold ' + riskColor + '">' + escapeHtml(risk) + ' Risk</span>' +
               '<div class="flex items-center gap-2">' +
                 sourceBadge +
-                (isActive ? '<span class="text-[11px] font-medium text-cyan-300">Loaded</span>' : '') +
+                loadedBadge +
               '</div>' +
             '</div>' +
-            '<div class="text-[11px] text-slate-400 font-mono tabular-nums mb-1.5">' +
+            '<div class="text-[11px] ' + metaTextCls + ' font-mono tabular-nums mb-1.5">' +
               escapeHtml(langLabel) + ' · ' + escapeHtml(issueLabel) + ' · ' + escapeHtml(entry.confidencePct) + '% conf' +
               (timeText ? ' · ' + escapeHtml(timeText) : '') +
             '</div>' +
-            '<div class="text-xs font-mono text-slate-200 history-truncate">' + escapeHtml(entry.codePreview) + '</div>' +
+            '<div class="text-xs font-mono ' + previewTextCls + ' history-truncate">' + escapeHtml(entry.codePreview) + '</div>' +
             '<div class="text-[11px] text-slate-500 font-mono tabular-nums mt-1">' + escapeHtml(lineLabel) + '</div>' +
           '</button>' +
-          '<button type="button" data-history-action="remove" data-history-source="' + sourceKind + '" data-history-id="' + escapedEntryId + '" title="Remove saved scan" aria-label="Remove saved scan" class="px-2.5 text-slate-500 hover:text-rose-300 hover:bg-slate-800/70 border-l border-slate-800/80 transition cursor-pointer shrink-0 flex items-center">&#x2715;</button>' +
+          '<button type="button" data-history-action="remove" data-history-source="' + sourceKind + '" data-history-id="' + escapedEntryId + '" title="Remove saved scan" aria-label="Remove saved scan" class="' + removeBtnCls + '">&#x2715;</button>' +
         '</div>'
       );
     }
@@ -1151,28 +1273,42 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       const cloudItems = firebaseState.user && Array.isArray(firebaseState.scans) ? firebaseState.scans : [];
 
       if (localItems.length === 0 && cloudItems.length === 0) {
-        container.innerHTML =
-          '<div class="my-auto py-10 px-4 text-center flex flex-col items-center">' +
-            '<div class="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700/70 flex items-center justify-center mb-3 text-slate-400">' +
-              '<svg class="w-6 h-6 text-cyan-400/80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">' +
-                '<path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>' +
-              '</svg>' +
-            '</div>' +
-            '<div class="text-sm font-semibold text-slate-200">No Scans Saved Yet</div>' +
-            '<p class="text-xs text-slate-400 mt-1.5 max-w-xs leading-relaxed">Run a security audit to save up to 5 recent reports locally, or sign in with Google to persist scans in Firestore.</p>' +
-            '<button type="button" onclick="closeHistoryDrawer()" class="mt-4 px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition cursor-pointer">Back to Editor</button>' +
-          '</div>';
+        if (IS_CLASSIC_MODE) {
+          container.innerHTML =
+            '<div class="my-auto py-10 px-4 text-center flex flex-col items-center">' +
+              '<div class="w-12 h-12 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center mb-3 text-orange-600">' +
+                '<svg class="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">' +
+                  '<path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>' +
+                '</svg>' +
+              '</div>' +
+              '<div class="text-sm font-semibold text-slate-900">No Scans Saved Yet</div>' +
+              '<p class="text-xs text-slate-600 mt-1.5 max-w-xs leading-relaxed">Run a security audit to save up to 5 recent reports locally, or sign in with Google to persist scans in Firestore.</p>' +
+              '<button type="button" onclick="closeHistoryDrawer()" class="mt-4 px-4 py-2 rounded-lg frost-cta-orange text-xs font-semibold cursor-pointer">Back to Editor</button>' +
+            '</div>';
+        } else {
+          container.innerHTML =
+            '<div class="my-auto py-10 px-4 text-center flex flex-col items-center">' +
+              '<div class="w-12 h-12 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center mb-3 text-cyan-400">' +
+                '<svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">' +
+                  '<path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>' +
+                '</svg>' +
+              '</div>' +
+              '<div class="text-sm font-semibold text-slate-200">No Scans Saved Yet</div>' +
+              '<p class="text-xs text-slate-400 mt-1.5 max-w-xs leading-relaxed">Run a security audit to save up to 5 recent reports locally, or sign in with Google to persist scans in Firestore.</p>' +
+              '<button type="button" onclick="closeHistoryDrawer()" class="mt-4 px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition cursor-pointer">Back to Editor</button>' +
+            '</div>';
+        }
         return;
       }
 
       let html = '';
       if (cloudItems.length > 0) {
-        html += '<div class="text-[11px] font-semibold text-emerald-400 tracking-wide mb-1">Firestore Cloud History</div>';
+        html += '<div class="text-[11px] font-semibold ' + (IS_CLASSIC_MODE ? 'text-emerald-800' : 'text-emerald-400') + ' tracking-wide mb-1">Firestore Cloud History</div>';
         html += cloudItems.map(function(entry) { return renderHistoryCard(entry, true); }).join('');
       }
       if (localItems.length > 0) {
         if (cloudItems.length > 0) {
-          html += '<div class="text-[11px] font-semibold text-slate-400 tracking-wide mt-3 mb-1">Browser Local Storage (Last 5)</div>';
+          html += '<div class="text-[11px] font-semibold ' + (IS_CLASSIC_MODE ? 'text-slate-600' : 'text-slate-400') + ' tracking-wide mt-3 mb-1">Browser Local Storage (Last 5)</div>';
         }
         html += localItems.map(function(entry) { return renderHistoryCard(entry, false); }).join('');
       }
@@ -1395,21 +1531,137 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       }
     });
 
-    document.addEventListener('keydown', function(event) {
-      if (event.key === 'Escape') {
+    const KeyboardShortcutManager = (function() {
+      const shortcuts = [];
+
+      function isFormControl(el) {
+        if (!el) return false;
+        const tag = el.tagName;
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(el.isContentEditable);
+      }
+
+      function resolveActiveAuditForm() {
+        return (
+          document.getElementById('classic-editor-form') ||
+          document.getElementById('editor-section-mobile') ||
+          document.getElementById('editor-section')
+        );
+      }
+
+      function triggerActiveScan() {
+        const uploadModal = document.getElementById('upload-guide-modal');
+        const uploadOpen = uploadModal && !uploadModal.classList.contains('hidden');
+        const patchModalOpen = Boolean(document.getElementById('batch-patch-modal'));
+        if (uploadOpen || patchModalOpen) return false;
+
+        const form = resolveActiveAuditForm();
+        if (!form || form.classList.contains('htmx-request')) return false;
+
+        const drawer = document.getElementById('history-drawer');
+        if (drawer && drawer.classList.contains('is-open') && typeof closeHistoryDrawer === 'function') {
+          closeHistoryDrawer();
+        }
+
+        if (window.htmx && typeof window.htmx.trigger === 'function') {
+          window.htmx.trigger(form, 'submit');
+          return true;
+        }
+        if (typeof form.requestSubmit === 'function') {
+          form.requestSubmit();
+          return true;
+        }
+        return false;
+      }
+
+      function register(shortcut) {
+        shortcuts.push({
+          allowInInputs: true,
+          ...shortcut
+        });
+      }
+
+      function handleKeyDown(event) {
+        for (let i = 0; i < shortcuts.length; i += 1) {
+          const shortcut = shortcuts[i];
+          if (!shortcut.allowInInputs && isFormControl(document.activeElement)) {
+            continue;
+          }
+          if (shortcut.match(event)) {
+            shortcut.handler(event);
+            return;
+          }
+        }
+      }
+
+      function init() {
+        if (window.__keyboardShortcutManagerInitialized) return;
+        window.__keyboardShortcutManagerInitialized = true;
+        document.addEventListener('keydown', handleKeyDown, true);
+      }
+
+      return {
+        register,
+        triggerActiveScan,
+        resolveActiveAuditForm,
+        list: function() { return shortcuts.slice(); },
+        init
+      };
+    })();
+
+    KeyboardShortcutManager.register({
+      id: 'run-security-scan',
+      keys: 'Ctrl/Cmd + Enter',
+      description: 'Trigger a new security scan from anywhere in the app',
+      allowInInputs: true,
+      match: function(event) {
+        return !event.repeat &&
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          !event.shiftKey &&
+          (event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter');
+      },
+      handler: function(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        KeyboardShortcutManager.triggerActiveScan();
+      }
+    });
+
+    KeyboardShortcutManager.register({
+      id: 'close-overlays',
+      keys: 'Escape',
+      description: 'Close open modals, drawers, and 3D fullscreen view',
+      allowInInputs: true,
+      match: function(event) {
+        return event.key === 'Escape';
+      },
+      handler: function() {
+        const patchModal = document.getElementById('batch-patch-modal');
+        if (patchModal) patchModal.remove();
         exitHeatmap3DFullscreen();
         closeClassicCweExplanations();
         closeHistoryDrawer();
         closeUploadModal();
-      } else if (
-        (event.key === 'h' || event.key === 'H') &&
-        document.querySelector('.heatmap-3d-shell.is-fullscreen') &&
-        !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName || '')
-      ) {
+      }
+    });
+
+    KeyboardShortcutManager.register({
+      id: 'toggle-3d-dock',
+      keys: 'H',
+      description: 'Toggle 3D heatmap dock controls in fullscreen mode',
+      allowInInputs: false,
+      match: function(event) {
+        return (event.key === 'h' || event.key === 'H') &&
+          Boolean(document.querySelector('.heatmap-3d-shell.is-fullscreen'));
+      },
+      handler: function() {
         const btn = document.querySelector('.heatmap-3d-shell.is-fullscreen .heatmap-3d-dock-toggle');
         if (btn) toggleHeatmap3DDock(btn);
       }
     });
+
+    window.KeyboardShortcutManager = KeyboardShortcutManager;
+    KeyboardShortcutManager.init();
 
     document.addEventListener('click', function(e) {
       if (!e.target.closest('.export-menu') && !e.target.closest('button[onclick^="toggleExportMenu"]')) {
@@ -1439,6 +1691,116 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       updateHistoryBadge();
       refreshRiskTrendline();
     });
+
+    function toggleMobileDeviceFrame(btn) {
+      const frame = document.getElementById('mobile-device-frame');
+      if (!frame || !btn) return;
+      if (frame.classList.contains('max-w-[420px]')) {
+        frame.classList.remove('max-w-[420px]', 'h-[820px]', 'rounded-[44px]', 'border-[10px]');
+        frame.classList.add('max-w-4xl', 'h-[85vh]', 'rounded-2xl', 'border-2');
+        btn.textContent = 'Phone Frame View';
+      } else {
+        frame.classList.add('max-w-[420px]', 'h-[820px]', 'rounded-[44px]', 'border-[10px]');
+        frame.classList.remove('max-w-4xl', 'h-[85vh]', 'rounded-2xl', 'border-2');
+        btn.textContent = 'Toggle Device Frame';
+      }
+    }
+
+    async function triggerBatchRemediate(auditId, btn) {
+      const button = btn || null;
+      const origHtml = button ? button.innerHTML : '';
+      if (button) {
+        button.disabled = true;
+        button.textContent = 'Generating Patch...';
+      }
+      try {
+        const res = await fetch('/api/batch-remediate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ audit_id: auditId || '' })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          if (typeof window.showWorkbenchNotice === 'function') {
+            window.showWorkbenchNotice(data.error || 'Failed to generate batch remediation patch.');
+          }
+          return;
+        }
+        showBatchPatchModal(data.patch);
+      } catch (_) {
+        if (typeof window.showWorkbenchNotice === 'function') {
+          window.showWorkbenchNotice('Network error while generating batch remediation patch.');
+        }
+      } finally {
+        if (button) {
+          button.disabled = false;
+          button.innerHTML = origHtml;
+        }
+      }
+    }
+
+    function showBatchPatchModal(patchText) {
+      const existing = document.getElementById('batch-patch-modal');
+      if (existing) existing.remove();
+
+      const modal = document.createElement('div');
+      modal.id = 'batch-patch-modal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm';
+      modal.addEventListener('click', function(e) {
+        if (e.target === modal) modal.remove();
+      });
+      modal.innerHTML = `
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full p-6 shadow-2xl flex flex-col gap-4 max-h-[90vh]">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-100">Consolidated Batch Remediation Patch</h3>
+              <p class="text-xs text-slate-400 mt-0.5">AI-generated unified diff patch addressing non-conflicting code vulnerabilities.</p>
+            </div>
+            <button type="button" onclick="document.getElementById('batch-patch-modal')?.remove()" aria-label="Close patch dialog" class="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer">✕</button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto bg-slate-950 border border-slate-800 rounded-xl p-4 font-mono text-xs text-emerald-300 whitespace-pre-wrap select-all max-h-[50vh]">${escapeHtml(patchText)}</div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+            <button type="button" onclick="copyBatchPatch(this)" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer">Copy Patch</button>
+            <button type="button" onclick="downloadBatchPatch()" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition cursor-pointer">Download .patch</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      window._lastBatchPatch = patchText;
+    }
+
+    function copyBatchPatch(btn) {
+      if (!window._lastBatchPatch || !navigator.clipboard) return;
+      navigator.clipboard.writeText(window._lastBatchPatch).then(() => {
+        if (btn) {
+          const orig = btn.textContent;
+          btn.textContent = 'Copied!';
+          setTimeout(() => { btn.textContent = orig; }, 1600);
+        }
+      }).catch(() => {
+        if (typeof window.showWorkbenchNotice === 'function') {
+          window.showWorkbenchNotice('Could not copy patch to clipboard.');
+        }
+      });
+    }
+
+    function downloadBatchPatch() {
+      if (window._lastBatchPatch) {
+        const blob = new Blob([window._lastBatchPatch], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `aicoderisk-remediation-${Date.now()}.patch`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+    }
   </script>
 </body>
 </html>

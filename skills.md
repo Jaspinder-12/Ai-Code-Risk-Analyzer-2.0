@@ -21,3 +21,26 @@ Installed under `.agents/skills/` (MIT License):
 6. **`csharp-solid-principles`** (`.agents/skills/csharp-solid-principles/SKILL.md`): Review responsibilities, interfaces, dependencies, and maintainability.
 7. **`dotnet-performance-profiling-and-optimization`** (`.agents/skills/dotnet-performance-profiling-and-optimization/SKILL.md`): Measure and diagnose CPU, memory, latency, and concurrency problems.
 8. **`dotnet-security-review`** (`.agents/skills/dotnet-security-review/SKILL.md`): Review .NET application security and dependency risks.
+
+---
+
+# Installed Superpowers Skills (`https://github.com/obra/superpowers`)
+
+Installed under `.agents/skills/` (MIT License):
+
+1. **`using-superpowers`** (`.agents/skills/using-superpowers/SKILL.md`): Establishes how to find and invoke skills before responding or taking action.
+2. **`brainstorming`** (`.agents/skills/brainstorming/SKILL.md`): Structured design and ideation workflow before creating features, components, or new functionality.
+3. **`writing-plans`** (`.agents/skills/writing-plans/SKILL.md`): Create detailed multi-step implementation plans from specs or requirements before touching code.
+4. **`executing-plans`** (`.agents/skills/executing-plans/SKILL.md`): Execute implementation plans inline in the current session with structured verification.
+5. **`subagent-driven-development`** (`.agents/skills/subagent-driven-development/SKILL.md`): Execute implementation plans across independent tasks.
+6. **`dispatching-parallel-agents`** (`.agents/skills/dispatching-parallel-agents/SKILL.md`): Handle 2+ independent tasks without shared state or sequential dependencies.
+7. **`systematic-debugging`** (`.agents/skills/systematic-debugging/SKILL.md`): Investigate root causes systematically before proposing fixes for any bug, test failure, or unexpected behavior.
+8. **`test-driven-development`** (`.agents/skills/test-driven-development/SKILL.md`): Write tests first before implementing features or bugfixes.
+9. **`verification-before-completion`** (`.agents/skills/verification-before-completion/SKILL.md`): Run verification commands and confirm real output before claiming completion or fixes.
+10. **`requesting-code-review`** (`.agents/skills/requesting-code-review/SKILL.md`): Verify completed work or major features against requirements prior to merging.
+11. **`receiving-code-review`** (`.agents/skills/receiving-code-review/SKILL.md`): Apply technical rigor and verification when evaluating and implementing code review feedback.
+12. **`using-git-worktrees`** (`.agents/skills/using-git-worktrees/SKILL.md`): Isolate feature work using git worktrees or workspace isolation before executing plans.
+13. **`finishing-a-development-branch`** (`.agents/skills/finishing-a-development-branch/SKILL.md`): Integrate, merge, or wrap up completed development branches after all tests pass.
+14. **`writing-skills`** (`.agents/skills/writing-skills/SKILL.md`): Author, edit, and verify agent skills prior to deployment.
+15. **`diagnosing-superpowers`** (`.agents/skills/diagnosing-superpowers/SKILL.md`): Diagnose skill activation or session behavior issues.
+

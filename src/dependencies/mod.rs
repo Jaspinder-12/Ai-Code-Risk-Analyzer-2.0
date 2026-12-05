@@ -196,6 +196,46 @@ fn clean_semver(raw: &str) -> Option<String> {
     }
 }
 
+fn find_toml_package_line(code: &str, pkg_name: &str) -> usize {
+    let double_quoted = format!("\"{}\"", pkg_name);
+    let single_quoted = format!("'{}'", pkg_name);
+    code.lines()
+        .enumerate()
+        .find(|(_, line)| {
+            let trimmed = line.trim();
+            if let Some(rest) = trimmed.strip_prefix("name") {
+                let rhs = rest.trim_start();
+                if let Some(val) = rhs.strip_prefix('=') {
+                    let val = val.trim();
+                    return val == double_quoted || val == single_quoted;
+                }
+            }
+            false
+        })
+        .map(|(idx, _)| idx + 1)
+        .unwrap_or(1)
+}
+
+fn find_pyproject_dep_line(code: &str, raw_item: &str, pkg_name: &str) -> usize {
+    let exact_dq = format!("\"{}\"", raw_item);
+    let exact_sq = format!("'{}'", raw_item);
+    if let Some((idx, _)) = code
+        .lines()
+        .enumerate()
+        .find(|(_, line)| line.contains(&exact_dq) || line.contains(&exact_sq))
+    {
+        return idx + 1;
+    }
+
+    let pkg_dq = format!("\"{}", pkg_name);
+    let pkg_sq = format!("'{}", pkg_name);
+    code.lines()
+        .enumerate()
+        .find(|(_, line)| line.contains(&pkg_dq) || line.contains(&pkg_sq))
+        .map(|(idx, _)| idx + 1)
+        .unwrap_or(1)
+}
+
 pub fn parse_dependencies(code: &str, file_path: Option<&str>) -> Vec<ParsedDependency> {
     let mut deps = Vec::new();
     let lower_path = file_path.unwrap_or("").to_ascii_lowercase();
@@ -298,11 +338,12 @@ pub fn parse_dependencies(code: &str, file_path: Option<&str>) -> Vec<ParsedDepe
                         entry.get("name").and_then(|v| v.as_str()),
                         entry.get("version").and_then(|v| v.as_str()),
                     ) {
+                        let line = find_toml_package_line(code, name);
                         deps.push(ParsedDependency {
                             name: name.to_string(),
                             version: Some(ver.to_string()),
                             ecosystem,
-                            line: 1,
+                            line,
                             raw: format!("{} == {}", name, ver),
                             is_unpinned: false,
                             untrusted_source: false,
@@ -322,11 +363,12 @@ pub fn parse_dependencies(code: &str, file_path: Option<&str>) -> Vec<ParsedDepe
                             let pkg = caps[1].to_string();
                             let op = caps.get(2).map(|m| m.as_str()).unwrap_or("");
                             let ver = caps.get(3).map(|m| m.as_str().to_string());
+                            let line = find_pyproject_dep_line(code, line_str, &pkg);
                             deps.push(ParsedDependency {
                                 name: pkg,
                                 version: ver,
                                 ecosystem: "PyPI",
-                                line: 1,
+                                line,
                                 raw: line_str.to_string(),
                                 is_unpinned: op != "==",
                                 untrusted_source: URL_SOURCE_RE.is_match(line_str),

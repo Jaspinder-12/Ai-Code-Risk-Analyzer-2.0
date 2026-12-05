@@ -25,6 +25,23 @@ pub fn html_escape(input: &str) -> String {
 
 /// Safely HTML-escapes text and wraps case-insensitive keyword matches in <mark>.
 pub fn highlight_matches_html(text: &str, query: &str) -> String {
+    highlight_matches_html_with_class(
+        text,
+        query,
+        "bg-cyan-500/20 text-cyan-200 px-0.5 rounded font-semibold",
+    )
+}
+
+/// Safely HTML-escapes text and wraps keyword matches in Solar Frost light <mark>.
+pub fn highlight_matches_light_html(text: &str, query: &str) -> String {
+    highlight_matches_html_with_class(
+        text,
+        query,
+        "bg-orange-100 text-orange-900 px-0.5 rounded font-semibold",
+    )
+}
+
+fn highlight_matches_html_with_class(text: &str, query: &str, mark_class: &str) -> String {
     let trimmed = query.trim();
     if trimmed.is_empty() {
         return html_escape(text);
@@ -44,7 +61,9 @@ pub fn highlight_matches_html(text: &str, query: &str) -> String {
         if mat.start() > last_idx {
             out.push_str(&html_escape(&text[last_idx..mat.start()]));
         }
-        out.push_str(r#"<mark class="bg-cyan-500/25 text-cyan-200 px-0.5 rounded font-semibold">"#);
+        out.push_str(r#"<mark class=""#);
+        out.push_str(mark_class);
+        out.push_str(r#"">"#);
         out.push_str(&html_escape(&text[mat.start()..mat.end()]));
         out.push_str("</mark>");
         last_idx = mat.end();
@@ -56,7 +75,15 @@ pub fn highlight_matches_html(text: &str, query: &str) -> String {
 }
 
 fn escape_csv(val: &str) -> String {
-    format!("\"{}\"", val.replace('"', "\"\""))
+    let trimmed_start = val.trim_start();
+    let needs_formula_guard = val.starts_with(['=', '+', '-', '@', '\t', '\r'])
+        || trimmed_start.starts_with(['=', '+', '-', '@']);
+    let safe_val = if needs_formula_guard {
+        format!("'{}", val)
+    } else {
+        val.to_string()
+    };
+    format!("\"{}\"", safe_val.replace('"', "\"\""))
 }
 
 pub fn generate_csv_content(
@@ -387,6 +414,19 @@ pub fn generate_executive_html(
       <tr><td><span class="severity-pill-low">Low / Info</span></td><td><strong>{low}</strong></td><td>{p_low}%</td><td>1x</td></tr>
     </tbody>
   </table>
+
+  <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
+    <h3 style="font-size: 14px; text-transform: uppercase; margin-top: 0; margin-bottom: 8px; color: #0f172a;">Risk Mitigation &amp; Architecture Security Roadmap</h3>
+    <p style="font-size: 13px; color: #334155; margin-bottom: 12px; line-height: 1.5;">
+      This security assessment combines static AST pattern matching, data taint-flow analysis, and Gemini AI threat intelligence across OWASP Top 10, MITRE CWE, and MITRE ATT&amp;CK frameworks.
+    </p>
+    <ul style="margin: 0; padding-left: 20px; font-size: 13px; color: #334155; line-height: 1.6;">
+      <li><strong>Immediate Priority (Critical &amp; High):</strong> Remediate any identified injection sinks (SQLi, Command Execution), insecure deserialization, or hardcoded secrets immediately before deployment.</li>
+      <li><strong>Defense in Depth (Medium):</strong> Implement strict input type validation, parameterized database queries, and context-aware output encoding across all input/output boundaries.</li>
+      <li><strong>Supply Chain &amp; Governance (Low/Info):</strong> Pin dependency version manifests and enforce automated SAST checks in CI/CD pipelines.</li>
+    </ul>
+  </div>
+
   <h3 style="font-size: 14px; text-transform: uppercase; margin-bottom: 12px; color: #334155;">Detailed Findings &amp; Actionable Remediation ({total})</h3>
   {findings_html}
   <div style="margin-top: 40px; border-top: 1px solid #e2e8f0; padding-top: 12px; font-size: 11px; color: #94a3b8; text-align: center;">

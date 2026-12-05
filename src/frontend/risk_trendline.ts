@@ -385,7 +385,7 @@ function renderTrendContainer(
     activeWindowLimit === 6 && allSessions.length > 6 ? allSessions.slice(-6) : allSessions;
 
   const boxClass = isLight
-    ? 'p-4 rounded-xl border border-slate-200 bg-white'
+    ? 'p-4 rounded-xl frost-panel'
     : 'p-4 rounded-xl bg-slate-900 border border-slate-800';
 
   if (visibleSessions.length === 0) {
@@ -417,11 +417,11 @@ function renderTrendContainer(
   const deltaPrev = prev ? latest.riskScore - prev.riskScore : 0;
   const deltaOverall = latest.riskScore - first.riskScore;
 
-  let trendStroke = isLight ? '#0e7490' : '#22d3ee';
-  let trendFillColor = isLight ? '#0891b2' : '#22d3ee';
+  let trendStroke = isLight ? '#ea580c' : '#22d3ee';
+  let trendFillColor = isLight ? '#f97316' : '#06b6d4';
   let deltaLabelText = `Baseline · ${latest.riskScore}/100`;
   let deltaClass = isLight
-    ? 'text-slate-700 border-slate-200 bg-slate-50'
+    ? 'text-orange-800 border-orange-200 bg-orange-50'
     : 'text-slate-300 border-slate-700 bg-slate-800';
 
   if (prev) {

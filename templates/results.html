@@ -1,17 +1,17 @@
 {% if let Some(err) = error_message %}
-<div class="p-4 rounded-xl bg-rose-950/60 border border-rose-500/50 text-rose-200 text-sm flex items-start gap-3">
+<div class="p-4 rounded-xl bg-rose-950/40 border border-rose-500/40 text-rose-200 text-sm flex items-start gap-3">
   <svg class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
     <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/>
   </svg>
   <div>
-    <div class="font-semibold text-rose-300">Analysis Notice</div>
+    <div class="font-semibold">Analysis Notice</div>
     <p class="text-xs text-rose-200/90 mt-1">{{ err }}</p>
   </div>
 </div>
 {% else if has_result %}
 <div id="results-root" class="flex flex-col gap-4 flex-1" data-audit-id="{{ audit_id }}" data-record-history="{% if should_record_history %}1{% else %}0{% endif %}" data-snapshot="{{ raw_json_compact }}">
   <!-- Risk Level Banner -->
-  <div class="p-4 rounded-xl border {{ risk_banner_class }} transition-all">
+  <div class="p-4 rounded-xl border {{ risk_banner_class }} shadow-lg transition-all">
     <div class="flex items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         {% if risk_level == "High" %}
@@ -28,18 +28,18 @@
         </svg>
         {% endif %}
         <div>
-          <div class="text-xs font-medium opacity-80">Assessed Security Risk</div>
+          <div class="text-xs font-medium opacity-75">Assessed Security Risk</div>
           <div class="text-2xl font-bold tracking-tight">{{ risk_level }} Risk</div>
         </div>
       </div>
 
       <div class="text-right">
-        <div class="text-xs text-slate-400">Confidence</div>
-        <div class="text-lg font-mono font-bold text-slate-100 tabular-nums">{{ confidence_pct }}%</div>
+        <div class="text-xs opacity-75">Confidence</div>
+        <div class="text-lg font-mono font-bold tabular-nums">{{ confidence_pct }}%</div>
       </div>
     </div>
 
-    <div class="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs flex-wrap gap-2 text-slate-400">
+    <div class="mt-3 pt-3 border-t border-slate-800/60 flex items-center justify-between text-xs flex-wrap gap-2 text-slate-400">
       <span>
         <strong class="text-slate-200 tabular-nums">{{ total_vuln_count }}</strong>
         {% if total_vuln_count == 1 %}vulnerability{% else %}vulnerabilities{% endif %} found
@@ -53,7 +53,7 @@
     <p class="mt-2 text-xs text-slate-300 leading-relaxed">{{ exp }}</p>
     {% endif %}
     {% if let Some(adv) = advisory_status %}
-    <div class="mt-2 text-[11px] text-cyan-300/90 font-mono">{{ adv }}</div>
+    <div class="mt-2 text-[11px] text-cyan-300 font-mono">{{ adv }}</div>
     {% endif %}
     {% if !parser_warnings.is_empty() %}
     <div class="mt-2 text-[11px] text-amber-300/90">
@@ -74,7 +74,7 @@
 
   <!-- Code Line Risk Heatmap Component (2D Density Strip + Three.js 3D Topology) -->
   <section
-    class="p-4 rounded-xl bg-slate-900 border border-slate-800"
+    class="p-4 rounded-xl bg-slate-900 border border-slate-800 shadow-lg"
     data-heatmap-card
     data-heatmap-theme="dark"
     data-heatmap-payload="{{ heatmap_json }}"
@@ -89,7 +89,7 @@
           <span>{{ heatmap.affected_lines_count }} affected ({{ heatmap.density_pct }}%)</span>
           {% if let Some(peak_line) = heatmap.hotspot_line %}
           <span aria-hidden="true" class="mx-1">·</span>
-          <span class="text-rose-300 font-semibold">Peak: Line {{ peak_line }}</span>
+          <span class="text-rose-400 font-semibold">Peak: Line {{ peak_line }}</span>
           {% endif %}
         </div>
       </div>
@@ -99,7 +99,7 @@
         <button
           type="button"
           onclick="jumpToEditorLine({{ peak_line }})"
-          class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 font-mono transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
+          class="text-[11px] px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 border border-rose-500/40 font-mono transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
           title="Jump to highest-risk code line"
         >Jump to Line {{ peak_line }}</button>
         {% endif %}
@@ -124,7 +124,7 @@
     <!-- 2D Interactive Line Density Heatmap -->
     <div data-heatmap-view="2d" class="flex flex-col gap-2">
       <div
-        class="heatmap-strip h-14 flex items-end gap-0.5 px-1 pt-1 pb-0.5 rounded-lg bg-slate-950/70 border border-slate-800/80"
+        class="heatmap-strip h-14 flex items-end gap-0.5 px-1.5 pt-1 pb-1 rounded-lg bg-slate-950/70 border border-slate-800/80"
         role="list"
         aria-label="Vulnerability concentration across code lines"
       >
@@ -172,7 +172,7 @@
       </div>
 
       <!-- Discrete Thermal Legend (Color + Text) -->
-      <div class="flex items-center justify-between gap-2 flex-wrap text-[10px] text-slate-400 pt-1">
+      <div class="flex items-center justify-between gap-2 flex-wrap text-[10px] text-slate-500 pt-1">
         <div class="flex items-center gap-3 flex-wrap">
           <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-800/75 border border-slate-700/50 inline-block"></span>Clean</span>
           <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/45 border border-emerald-400/60 inline-block"></span>Low</span>
@@ -180,7 +180,7 @@
           <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-orange-500/80 border border-orange-400/90 inline-block"></span>High</span>
           <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500 border border-rose-300 inline-block"></span>Critical</span>
         </div>
-        <span class="text-slate-500">Click bar to jump</span>
+        <span>Click bar to jump</span>
       </div>
     </div>
 
@@ -213,7 +213,7 @@
           <button
             type="button"
             onclick="toggleHeatmap3DDock(this)"
-            class="heatmap-3d-dock-toggle text-[11px] font-medium px-2.5 py-0.5 rounded-t border border-b-0 border-slate-700 text-slate-200 cursor-pointer whitespace-nowrap"
+            class="heatmap-3d-dock-toggle text-[11px] font-medium px-2.5 py-0.5 rounded-t border border-b-0 border-slate-700 text-slate-300 cursor-pointer whitespace-nowrap"
           >&#x25BE; Hide Controls</button>
 
           <div class="heatmap-3d-dock flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-700 flex-wrap">
@@ -250,7 +250,7 @@
   {% if confidence_qualified_count == 0 %}
   <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-4">
     <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+      <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
         <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/>
         </svg>
@@ -260,10 +260,10 @@
         <div class="text-[11px] text-slate-400">0 vulnerability points across current threshold</div>
       </div>
     </div>
-    <span class="text-xs font-mono text-emerald-400 font-medium">Clean</span>
+    <span class="text-xs font-mono text-emerald-400 font-semibold">Clean</span>
   </div>
   {% else %}
-  <div class="p-4 rounded-xl bg-slate-900 border border-slate-800">
+  <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 shadow-lg">
     <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800 gap-2 flex-wrap">
       <div class="flex items-center gap-2">
         <h3 class="text-xs font-semibold text-slate-200 tracking-wide">Vulnerability Severity Distribution</h3>
@@ -277,7 +277,7 @@
         hx-get="/htmx/filter?audit_id={{ audit_id }}&severity=ALL&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=cards"
         hx-target="#results-panel"
         hx-swap="innerHTML"
-        class="text-[11px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+        class="text-[11px] px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 font-medium transition cursor-pointer whitespace-nowrap shrink-0"
       >
         Show All ({{ confidence_qualified_count }})
       </button>
@@ -310,7 +310,7 @@
             rx="4"
             fill="{{ bar.color }}"
             opacity="{{ bar.opacity }}"
-            {% if bar.is_selected %}stroke="#ffffff" stroke-width="1.5"{% endif %}
+            {% if bar.is_selected %}stroke="#e2e8f0" stroke-width="1.5"{% endif %}
           />
           <text
             x="{{ bar.label_x }}"
@@ -327,7 +327,7 @@
             text-anchor="middle"
             fill="#94a3b8"
             font-size="11"
-            font-weight="600"
+            font-weight="500"
           >{{ bar.label }}</text>
         </g>
         {% endfor %}
@@ -347,13 +347,13 @@
           title="Filter by {{ bar.label }} severity"
         >
           <div class="flex items-center justify-between w-full mb-1">
-            <span class="text-xs font-semibold text-slate-200">{{ bar.label }}</span>
+            <span class="text-xs font-medium text-slate-300">{{ bar.label }}</span>
             {% if bar.is_selected %}
-            <span class="text-[10px] text-cyan-300 font-medium">Active</span>
+            <span class="text-[10px] text-cyan-400 font-semibold">Active</span>
             {% endif %}
           </div>
           <div class="flex items-baseline justify-between w-full">
-            <span class="text-base font-mono font-bold text-white tabular-nums">{{ bar.count }}</span>
+            <span class="text-base font-mono font-bold text-slate-100 tabular-nums">{{ bar.count }}</span>
             <span class="text-[11px] font-mono text-slate-400 tabular-nums">{{ bar.percentage }}%</span>
           </div>
           <div class="text-[10px] text-slate-500 font-mono mt-0.5 tabular-nums">
@@ -367,7 +367,7 @@
   {% endif %}
 
   <!-- Tabs, Search, Confidence Slider & Findings Container -->
-  <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col flex-1">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col flex-1 shadow-xl">
     <!-- Tabs Header -->
     <div class="bg-slate-950/60 px-3 py-2.5 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2">
       <div class="flex items-center gap-1">
@@ -376,7 +376,7 @@
           hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=cards"
           hx-target="#results-panel"
           hx-swap="innerHTML"
-          class="px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 {% if active_tab == "cards" %}bg-slate-800 text-white{% else %}text-slate-400 hover:text-slate-200{% endif %}"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 {% if active_tab == "cards" %}bg-slate-800 text-white{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800{% endif %}"
         >
           Findings ({{ filtered_count_label }})
         </button>
@@ -385,7 +385,7 @@
           hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=json"
           hx-target="#results-panel"
           hx-swap="innerHTML"
-          class="px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 {% if active_tab == "json" %}bg-slate-800 text-white{% else %}text-slate-400 hover:text-slate-200{% endif %}"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 {% if active_tab == "json" %}bg-slate-800 text-white{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800{% endif %}"
         >
           Raw JSON
         </button>
@@ -395,11 +395,20 @@
           hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=bandit"
           hx-target="#results-panel"
           hx-swap="innerHTML"
-          class="px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 {% if active_tab == "bandit" %}bg-slate-800 text-white{% else %}text-slate-400 hover:text-slate-200{% endif %}"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 {% if active_tab == "bandit" %}bg-slate-800 text-white{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800{% endif %}"
         >
           Static Rules ({{ static_findings_count }})
         </button>
         {% endif %}
+        <button
+          type="button"
+          hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=mitigation"
+          hx-target="#results-panel"
+          hx-swap="innerHTML"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 {% if active_tab == "mitigation" %}bg-slate-800 text-white{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800{% endif %}"
+        >
+          Mitigation Report
+        </button>
       </div>
 
       <div class="flex items-center gap-1.5">
@@ -407,10 +416,22 @@
           type="button"
           onclick="copyAuditJson(this)"
           data-json="{{ raw_json_escaped }}"
-          class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs flex items-center gap-1 transition cursor-pointer border border-slate-700/80 whitespace-nowrap shrink-0"
+          class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1 transition cursor-pointer border border-slate-700 whitespace-nowrap shrink-0"
           title="Copy JSON response"
         >
           <span>Copy JSON</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="triggerBatchRemediate('{{ audit_id }}', this)"
+          class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0"
+          title="Generate consolidated batch patch using Gemini API"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.121 2.121 0 0114.33 23.91L8.5 18.08m2.92-2.91l-3.5-3.5a2.121 2.121 0 013-3l3.5 3.5m-3 3l5-5"/>
+          </svg>
+          <span>Batch Remediate</span>
         </button>
 
         <!-- Multi-Format Export Dropdown -->
@@ -424,7 +445,7 @@
             <span class="text-[10px] text-slate-400">▾</span>
           </button>
 
-          <div class="export-menu hidden absolute right-0 mt-1.5 w-64 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-50 overflow-hidden divide-y divide-slate-800">
+          <div class="export-menu hidden absolute right-0 mt-1.5 w-64 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-50 overflow-hidden divide-y divide-slate-800 text-slate-200">
             {% if is_filtered %}
             <div class="p-2.5 bg-slate-950/60">
               <div class="text-[11px] font-semibold text-slate-400 mb-1.5">Export Scope</div>
@@ -433,13 +454,13 @@
                   type="button"
                   onclick="setExportScope(this, 'filtered')"
                   data-scope-btn="filtered"
-                  class="px-2 py-1 rounded text-left bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-500/30 cursor-pointer"
+                  class="px-2 py-1 rounded text-left bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/40 cursor-pointer"
                 >Filtered ({{ filtered_vuln_count }})</button>
                 <button
                   type="button"
                   onclick="setExportScope(this, 'all')"
                   data-scope-btn="all"
-                  class="px-2 py-1 rounded text-left bg-slate-900 text-slate-400 hover:text-white border border-slate-800 cursor-pointer"
+                  class="px-2 py-1 rounded text-left bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-700 cursor-pointer"
                 >All ({{ total_vuln_count }})</button>
               </div>
             </div>
@@ -453,10 +474,10 @@
                 class="w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs text-slate-200 hover:bg-slate-800 transition"
               >
                 <div>
-                  <div class="font-medium text-slate-200">PDF Audit Report</div>
+                  <div class="font-medium">PDF Audit Report</div>
                   <div class="text-[10px] text-slate-400">With improvements &amp; scores</div>
                 </div>
-                <span class="text-[10px] font-mono text-slate-400">.pdf</span>
+                <span class="text-[10px] font-mono text-slate-500">.pdf</span>
               </a>
 
               <a
@@ -466,10 +487,10 @@
                 class="w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs text-slate-200 hover:bg-slate-800 transition"
               >
                 <div>
-                  <div class="font-medium text-slate-200">CSV Spreadsheet</div>
+                  <div class="font-medium">CSV Spreadsheet</div>
                   <div class="text-[10px] text-slate-400">Excel &amp; Google Sheets ready</div>
                 </div>
-                <span class="text-[10px] font-mono text-slate-400">.csv</span>
+                <span class="text-[10px] font-mono text-slate-500">.csv</span>
               </a>
 
               <a
@@ -479,10 +500,10 @@
                 class="w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs text-slate-200 hover:bg-slate-800 transition"
               >
                 <div>
-                  <div class="font-medium text-slate-200">ZIP Audit Bundle</div>
+                  <div class="font-medium">ZIP Audit Bundle</div>
                   <div class="text-[10px] text-slate-400">CSV + JSON + HTML report</div>
                 </div>
-                <span class="text-[10px] font-mono text-slate-400">.zip</span>
+                <span class="text-[10px] font-mono text-slate-500">.zip</span>
               </a>
 
               <a
@@ -492,20 +513,20 @@
                 class="w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs text-slate-200 hover:bg-slate-800 transition"
               >
                 <div>
-                  <div class="font-medium text-slate-200">Raw JSON Report</div>
+                  <div class="font-medium">Raw JSON Report</div>
                   <div class="text-[10px] text-slate-400">Direct schema payload</div>
                 </div>
-                <span class="text-[10px] font-mono text-slate-400">.json</span>
+                <span class="text-[10px] font-mono text-slate-500">.json</span>
               </a>
 
               <a
                 href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs text-cyan-300 hover:bg-slate-800 transition border-t border-slate-800/80 mt-1"
+                class="w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs text-cyan-300 hover:bg-slate-800 transition border-t border-slate-800 mt-1"
               >
                 <div>
-                  <div class="font-semibold text-cyan-200">GitHub Repository</div>
+                  <div class="font-medium">GitHub Repository</div>
                   <div class="text-[10px] text-slate-400">Source code + docs + CI</div>
                 </div>
                 <span class="text-[10px] font-mono text-cyan-400">REPO</span>
@@ -526,7 +547,7 @@
         hx-target="#results-panel"
         hx-swap="innerHTML"
         hx-trigger="input changed delay:180ms from:#search-input, change from:#severity-filter, change from:#cwe-filter, change from:#confidence-slider"
-        class="flex flex-col gap-2.5 pb-2 border-b border-slate-800/80"
+        class="flex flex-col gap-2.5 pb-2 border-b border-slate-800"
       >
         <input type="hidden" name="audit_id" value="{{ audit_id }}"/>
         <input type="hidden" name="tab" value="cards"/>
@@ -542,7 +563,7 @@
             name="q"
             value="{{ search_query }}"
             placeholder="Search vulnerabilities by keyword (e.g. sql, eval, subprocess, token)..."
-            class="w-full bg-slate-950/80 border border-slate-800 rounded-lg pl-9 pr-8 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/30 transition"
+            class="w-full bg-slate-950 border border-slate-700/80 rounded-lg pl-9 pr-8 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/30 transition"
           />
           {% if !search_query.is_empty() %}
           <button
@@ -550,7 +571,7 @@
             hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ min_confidence }}&q=&tab=cards"
             hx-target="#results-panel"
             hx-swap="innerHTML"
-            class="absolute right-2.5 p-0.5 rounded text-slate-400 hover:text-white transition cursor-pointer"
+            class="absolute right-2.5 p-0.5 rounded text-slate-400 hover:text-slate-200 transition cursor-pointer"
             title="Clear search"
           >✕</button>
           {% endif %}
@@ -564,7 +585,7 @@
               id="severity-filter"
               name="severity"
               aria-label="Filter vulnerabilities by severity"
-              class="bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/30 transition cursor-pointer"
+              class="bg-slate-950 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/30 transition cursor-pointer"
             >
               <option value="ALL" {% if selected_severity == "ALL" %}selected{% endif %}>All Severities</option>
               <option value="CRITICAL_HIGH" {% if selected_severity == "CRITICAL_HIGH" %}selected{% endif %}>Critical &amp; High Only</option>
@@ -581,7 +602,7 @@
               id="cwe-filter"
               name="cwe"
               aria-label="Filter vulnerabilities by CWE category ID"
-              class="w-full bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/30 transition cursor-pointer"
+              class="w-full bg-slate-950 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/30 transition cursor-pointer"
             >
               <option value="ALL" {% if selected_cwe == "ALL" %}selected{% endif %}>All CWE Categories ({{ confidence_qualified_count }})</option>
               {% for cwe_opt in cwe_options %}
@@ -593,14 +614,14 @@
 
         {% if !cwe_options.is_empty() %}
         <!-- Interactive CWE Category Group Chips -->
-        <div class="flex items-center gap-1.5 flex-wrap bg-slate-950/50 border border-slate-800/70 rounded-lg px-2.5 py-1.5">
-          <span class="text-[10px] font-medium text-slate-500 whitespace-nowrap">CWE Groups:</span>
+        <div class="flex items-center gap-1.5 flex-wrap bg-slate-950/60 border border-slate-800/80 rounded-lg px-2.5 py-1.5">
+          <span class="text-[10px] font-medium text-slate-400 whitespace-nowrap">CWE Groups:</span>
           <button
             type="button"
             hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe=ALL&min_confidence={{ min_confidence }}&q={{ search_query_encoded }}&tab=cards"
             hx-target="#results-panel"
             hx-swap="innerHTML"
-            class="text-[10px] font-mono px-2 py-0.5 rounded transition cursor-pointer border whitespace-nowrap shrink-0 {% if selected_cwe == "ALL" %}bg-cyan-500/20 text-cyan-300 border-cyan-500/40 font-bold{% else %}bg-slate-900 text-slate-400 hover:text-slate-200 border-slate-800 hover:border-slate-700{% endif %}"
+            class="text-[10px] font-mono px-2 py-0.5 rounded transition cursor-pointer border whitespace-nowrap shrink-0 {% if selected_cwe == "ALL" %}bg-cyan-500/20 text-cyan-200 border-cyan-400 font-bold{% else %}bg-slate-900 text-slate-400 hover:text-slate-200 border-slate-700 hover:border-slate-600{% endif %}"
           >All ({{ confidence_qualified_count }})</button>
           {% for cwe_opt in cwe_options %}
           <button
@@ -616,15 +637,15 @@
         {% endif %}
 
         <!-- AI Confidence Threshold Range Slider -->
-        <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg p-2.5 flex flex-col gap-2">
+        <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-2.5 flex flex-col gap-2">
           <div class="flex items-center justify-between text-xs">
             <div class="flex items-center gap-1.5 text-slate-300 font-medium">
               <span>AI Confidence Filter:</span>
-              <span id="confidence-readout" class="font-mono text-cyan-300 font-bold tabular-nums">
+              <span id="confidence-readout" class="font-mono text-cyan-300 font-semibold tabular-nums">
                 {% if min_confidence == 0 %}All findings (&ge;0%){% else %}&ge; {{ min_confidence }}%{% endif %}
               </span>
             </div>
-            <span class="text-[11px] font-mono text-slate-500 tabular-nums">
+            <span class="text-[11px] font-mono text-slate-400 tabular-nums">
               {{ confidence_qualified_count }} of {{ total_vuln_count }} meet threshold
             </span>
           </div>
@@ -645,7 +666,7 @@
             <span class="text-[10px] font-mono text-slate-500">100%</span>
           </div>
 
-          <div class="flex items-center justify-between pt-1 border-t border-slate-900/80 gap-1 flex-wrap">
+          <div class="flex items-center justify-between pt-1 border-t border-slate-800/60 gap-1 flex-wrap">
             <span class="text-[10px] text-slate-500">Presets:</span>
             <div class="flex items-center gap-1 flex-wrap">
               {% for cp in confidence_presets %}
@@ -654,7 +675,7 @@
                 hx-get="/htmx/filter?audit_id={{ audit_id }}&severity={{ selected_severity }}&cwe={{ selected_cwe_encoded }}&min_confidence={{ cp.val }}&q={{ search_query_encoded }}&tab=cards"
                 hx-target="#results-panel"
                 hx-swap="innerHTML"
-                class="text-[10px] font-mono px-2 py-0.5 rounded transition cursor-pointer border whitespace-nowrap shrink-0 {% if cp.is_active %}bg-cyan-500/20 text-cyan-300 border-cyan-500/40 font-bold{% else %}bg-slate-900 text-slate-400 hover:text-slate-200 border-slate-800 hover:border-slate-700{% endif %}"
+                class="text-[10px] font-mono px-2 py-0.5 rounded transition cursor-pointer border whitespace-nowrap shrink-0 {% if cp.is_active %}bg-cyan-500/20 text-cyan-200 border-cyan-400 font-bold{% else %}bg-slate-900 text-slate-400 hover:text-slate-200 border-slate-700 hover:border-slate-600{% endif %}"
               >{{ cp.label }}</button>
               {% endfor %}
             </div>
@@ -662,20 +683,20 @@
         </div>
 
         {% if is_filtered %}
-        <div class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 text-xs text-slate-300 flex-wrap gap-2">
+        <div class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-cyan-950/30 border border-cyan-800/40 text-xs text-slate-200 flex-wrap gap-2">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-slate-500 text-[11px]">Active:</span>
+            <span class="text-slate-400 text-[11px]">Active:</span>
             {% if selected_severity != "ALL" %}
-            <span class="text-[11px] font-mono text-cyan-300">{{ selected_severity_label }} Severity</span>
+            <span class="text-[11px] font-mono text-cyan-300 font-medium">{{ selected_severity_label }} Severity</span>
             {% endif %}
             {% if selected_cwe != "ALL" %}
-            <span class="text-[11px] font-mono text-cyan-300">{{ selected_cwe_label }}</span>
+            <span class="text-[11px] font-mono text-cyan-300 font-medium">{{ selected_cwe_label }}</span>
             {% endif %}
             {% if min_confidence > 0 %}
-            <span class="text-[11px] font-mono text-cyan-300">Confidence &ge; {{ min_confidence }}%</span>
+            <span class="text-[11px] font-mono text-cyan-300 font-medium">Confidence &ge; {{ min_confidence }}%</span>
             {% endif %}
             {% if !search_query.is_empty() %}
-            <span class="text-[11px] font-mono text-cyan-300">Keyword: "{{ search_query }}"</span>
+            <span class="text-[11px] font-mono text-cyan-300 font-medium">Keyword: "{{ search_query }}"</span>
             {% endif %}
             <span class="text-slate-400 font-mono text-[11px] tabular-nums">({{ filtered_vuln_count }} of {{ total_vuln_count }} shown)</span>
           </div>
@@ -684,7 +705,7 @@
             hx-get="/htmx/filter?audit_id={{ audit_id }}&severity=ALL&cwe=ALL&min_confidence=0&q=&tab=cards"
             hx-target="#results-panel"
             hx-swap="innerHTML"
-            class="text-[11px] text-slate-400 hover:text-white transition cursor-pointer underline"
+            class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium transition cursor-pointer underline"
           >Clear All</button>
         </div>
         {% endif %}
@@ -693,13 +714,13 @@
 
       {% if total_vuln_count == 0 %}
       <div class="text-center py-10 px-4">
-        <div class="font-semibold text-emerald-400 text-sm">No Vulnerabilities Detected</div>
+        <div class="font-semibold text-emerald-300 text-sm">No Vulnerabilities Detected</div>
         <p class="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
           The analyzed source code does not exhibit known high-risk injection, command execution, memory safety, or credential patterns.
         </p>
       </div>
       {% else if filtered_vuln_count == 0 %}
-      <div class="text-center py-8 px-4 bg-slate-950/40 rounded-xl border border-slate-800/60">
+      <div class="text-center py-8 px-4 bg-slate-950/40 rounded-xl border border-slate-800/80">
         <div class="text-xs font-semibold text-slate-300 mb-1">No Vulnerabilities Match Your Criteria</div>
         <p class="text-[11px] text-slate-500 mb-3 max-w-xs mx-auto">Adjust your search keyword, severity tier, CWE category, or confidence threshold.</p>
         <button
@@ -707,27 +728,27 @@
           hx-get="/htmx/filter?audit_id={{ audit_id }}&severity=ALL&cwe=ALL&min_confidence=0&q=&tab=cards"
           hx-target="#results-panel"
           hx-swap="innerHTML"
-          class="text-xs px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 transition cursor-pointer"
+          class="text-xs px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-medium transition cursor-pointer"
         >View All ({{ total_vuln_count }})</button>
       </div>
       {% else %}
       {% for vuln in filtered_vulns %}
-      <div class="p-3.5 rounded-xl border border-slate-800/80 hover:border-slate-700 bg-slate-950/60 transition">
+      <div class="p-3.5 rounded-xl border border-slate-800 hover:border-slate-700 bg-slate-950/50 transition">
         <div class="flex items-start justify-between gap-2 mb-2">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="text-[11px] font-semibold px-2 py-0.5 rounded border {{ vuln.severity_badge_class }}">{{ vuln.severity }}</span>
             <span class="text-[11px] font-mono px-2 py-0.5 rounded border {{ vuln.disposition_badge_class }}">{{ vuln.disposition_label }}</span>
             {% if let Some(conf_val) = vuln.confidence_pct %}
-            <span class="text-[11px] font-mono text-cyan-300 tabular-nums">{{ conf_val }}% conf</span>
+            <span class="text-[11px] font-mono text-slate-400 tabular-nums">{{ conf_val }}% conf</span>
             {% endif %}
-            <h4 class="text-xs font-bold text-slate-100">{{ vuln.highlighted_type|safe }}</h4>
+            <h4 class="text-xs font-bold text-slate-200">{{ vuln.highlighted_type|safe }}</h4>
           </div>
 
           {% if vuln.line_number > 0 %}
           <button
             type="button"
             onclick="jumpToEditorLine({{ vuln.line_number }})"
-            class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-cyan-400 hover:bg-slate-700 font-mono transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
+            class="text-[11px] px-2 py-0.5 rounded bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 font-mono transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
             title="Click to highlight line in editor"
           >Line {{ vuln.line_number }} &rsaquo;</button>
           {% endif %}
@@ -757,24 +778,24 @@
 
         {% if let Some(ev) = vuln.evidence %}
         {% if !ev.is_empty() %}
-        <pre class="mb-2.5 p-2 rounded-lg bg-slate-900 border border-slate-800 font-mono text-[11px] text-slate-300 overflow-x-auto">{{ ev }}</pre>
+        <pre class="mb-2.5 p-2 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[11px] text-slate-300 overflow-x-auto">{{ ev }}</pre>
         {% endif %}
         {% endif %}
 
         {% if !vuln.flow_steps.is_empty() %}
-        <div class="mb-2.5 p-2 rounded-lg bg-slate-900/70 border border-slate-800/80 text-[11px] font-mono text-slate-400">
-          <div class="text-cyan-400 font-semibold mb-1">Source-to-Sink Trace</div>
+        <div class="mb-2.5 p-2 rounded-lg bg-slate-950 border border-cyan-800/40 text-[11px] font-mono text-slate-300">
+          <div class="text-cyan-300 font-semibold mb-1">Source-to-Sink Trace</div>
           {% for step in vuln.flow_steps %}
           <div>&rarr; {{ step }}</div>
           {% endfor %}
         </div>
         {% endif %}
 
-        <div class="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800 text-xs">
-          <div class="text-[11px] font-semibold text-emerald-400 mb-1">Remediation Suggestion</div>
+        <div class="p-2.5 rounded-lg bg-emerald-950/40 border border-emerald-500/20 text-xs">
+          <div class="text-[11px] font-semibold text-emerald-300 mb-1">Remediation Suggestion</div>
           <div class="text-slate-300 text-xs leading-relaxed">{{ vuln.highlighted_fix|safe }}</div>
           {% if let Some(safe_ex) = vuln.safe_code_example %}
-          <pre class="mt-2 p-2 rounded bg-slate-950 border border-slate-800/80 font-mono text-[11px] text-emerald-300 overflow-x-auto">{{ safe_ex }}</pre>
+          <pre class="mt-2 p-2 rounded bg-slate-950 border border-slate-800 font-mono text-[11px] text-emerald-300 overflow-x-auto">{{ safe_ex }}</pre>
           {% endif %}
         </div>
       </div>
@@ -783,21 +804,69 @@
     </div>
     {% else if active_tab == "json" %}
     <div class="p-3 overflow-y-auto max-h-[520px]">
-      <pre class="font-mono text-xs text-cyan-300 bg-slate-950 p-3 rounded-lg overflow-x-auto leading-relaxed border border-slate-800/80">{{ raw_json_pretty }}</pre>
+      <pre class="font-mono text-xs text-slate-300 bg-slate-950 p-3 rounded-lg overflow-x-auto leading-relaxed border border-slate-800">{{ raw_json_pretty }}</pre>
     </div>
     {% else if active_tab == "bandit" %}
     <div class="p-3 overflow-y-auto max-h-[520px] flex flex-col gap-2">
       <div class="text-xs text-slate-400 mb-1">Deterministic Rust static scanner ({{ language_label }}) extracted the following raw issues:</div>
       {% for item in static_findings %}
-      <div class="p-2.5 rounded bg-slate-950 border border-slate-800 text-xs font-mono">
+      <div class="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs font-mono">
         <div class="flex items-center justify-between text-slate-200 font-semibold mb-1">
-          <span class="text-cyan-400">{{ item.test_name }}</span>
-          <span class="text-[10px] px-1.5 py-0.5 rounded border border-slate-700 text-slate-300">{{ item.issue_severity }}</span>
+          <span class="text-cyan-300">{{ item.test_name }}</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">{{ item.issue_severity }}</span>
         </div>
-        <div class="text-slate-400 text-[11px] mb-1">{{ item.issue_text }}</div>
+        <div class="text-slate-300 text-[11px] mb-1">{{ item.issue_text }}</div>
         <div class="text-slate-500 text-[10px] tabular-nums">Line: {{ item.line_number }}</div>
       </div>
       {% endfor %}
+    </div>
+    {% else if active_tab == "mitigation" %}
+    <div class="p-4 overflow-y-auto max-h-[540px] flex flex-col gap-4 text-xs">
+      <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800 shadow-sm">
+        <h4 class="font-bold text-slate-200 text-sm mb-1.5">Comprehensive Risk Mitigation &amp; Architecture Advisory</h4>
+        <p class="text-slate-400 leading-relaxed mb-3">
+          This advisory report synthesizes static AST analysis, taint flow tracing, and AI security heuristics across OWASP Top 10, MITRE CWE, and MITRE ATT&amp;CK frameworks.
+        </p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="p-3 rounded-lg bg-slate-900 border border-slate-800">
+            <div class="font-semibold text-rose-300 mb-1">1. Critical &amp; High Risk Sinks</div>
+            <p class="text-slate-400 text-[11px] leading-relaxed">Immediate remediation required for SQL injection, remote code execution, unvalidated redirects, and hardcoded secrets.</p>
+          </div>
+          <div class="p-3 rounded-lg bg-slate-900 border border-slate-800">
+            <div class="font-semibold text-amber-300 mb-1">2. Medium Risk Hardening</div>
+            <p class="text-slate-400 text-[11px] leading-relaxed">Enforce strict input type validation, parameterized queries, and robust session authentication controls.</p>
+          </div>
+          <div class="p-3 rounded-lg bg-slate-900 border border-slate-800">
+            <div class="font-semibold text-emerald-300 mb-1">3. Low &amp; Supply-Chain Hygiene</div>
+            <p class="text-slate-400 text-[11px] leading-relaxed">Pin dependency manifests, configure secure HTTP response headers, and run automated SAST checks in CI/CD.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800 shadow-sm">
+        <h5 class="font-semibold text-slate-200 mb-2">Identified Vulnerability Summary &amp; Remediation Map ({{ total_vuln_count }})</h5>
+        {% if total_vuln_count == 0 %}
+        <div class="text-emerald-400 font-medium">No vulnerabilities detected. Architecture meets security baseline standards.</div>
+        {% else %}
+        <div class="divide-y divide-slate-800">
+          {% for vuln in filtered_vulns %}
+          <div class="py-3 first:pt-0 last:pb-0 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold border {{ vuln.severity_badge_class }}">{{ vuln.severity }}</span>
+                <span class="font-bold text-slate-200">{{ vuln.highlighted_type|safe }}</span>
+              </div>
+              <span class="font-mono text-slate-400 text-[11px]">{% if vuln.line_number > 0 %}Line {{ vuln.line_number }}{% else %}Global{% endif %} {% if let Some(cid) = vuln.cwe_id %}· {{ cid }}{% endif %}</span>
+            </div>
+            <p class="text-slate-300 leading-relaxed">{{ vuln.highlighted_description|safe }}</p>
+            <div class="p-2.5 rounded bg-slate-900 border border-slate-800 font-mono text-[11px] text-emerald-300 leading-relaxed">
+              <strong>Remediation:</strong> {{ vuln.highlighted_fix|safe }}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
     </div>
     {% endif %}
   </div>
@@ -806,8 +875,8 @@
 <!-- Empty Initial State -->
 <div class="flex flex-col gap-4 flex-1">
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-8 flex flex-col items-center justify-center text-center flex-1 min-h-[320px]">
-    <div class="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center mb-4 text-slate-500 border border-slate-700/60">
-      <svg class="w-8 h-8 text-cyan-400/80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <div class="w-16 h-16 rounded-2xl bg-cyan-500/15 flex items-center justify-center mb-4 border border-cyan-500/30">
+      <svg class="w-8 h-8 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5"/>
       </svg>
     </div>
@@ -817,11 +886,11 @@
     </p>
     <div class="mt-6 grid grid-cols-2 gap-2 text-left w-full max-w-xs">
       <div class="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs">
-        <div class="font-medium text-slate-300">Static Rules</div>
+        <div class="font-semibold text-slate-300">Static Rules</div>
         <div class="text-[11px] text-slate-500 mt-0.5">Python, JS/TS, Rust, Go, Java, PHP, C/C++</div>
       </div>
       <div class="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs">
-        <div class="font-medium text-slate-300">AI Explanations</div>
+        <div class="font-semibold text-slate-300">AI Explanations</div>
         <div class="text-[11px] text-slate-500 mt-0.5">Gemini 4 Hydrogen</div>
       </div>
     </div>
