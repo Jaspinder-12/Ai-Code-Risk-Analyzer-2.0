@@ -1993,10 +1993,10 @@ mod tests {
     fn side_by_side_diff_aligns_context_and_paired_changes_without_raw_secrets() {
         let test_secret = concat!("ghp_", "A1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q7R8");
         let original = format!("token = \"{}\"\ncursor.execute('SELECT ' + x)", test_secret);
-        let patched = "token = os.environ[\"API_TOKEN\"]\ncursor.execute('SELECT ' + x)\nconn.commit()";
+        let patched =
+            "token = os.environ[\"API_TOKEN\"]\ncursor.execute('SELECT ' + x)\nconn.commit()";
 
-        let (rows, removed, added) =
-            build_side_by_side_diff(Some(&original), Some(patched), 10);
+        let (rows, removed, added) = build_side_by_side_diff(Some(&original), Some(patched), 10);
 
         assert_eq!(removed, 1);
         assert_eq!(added, 2);
@@ -2006,7 +2006,7 @@ mod tests {
         assert_eq!(rows[0].left_line_label, "10");
         assert_eq!(rows[0].left_prefix, "-");
         assert_eq!(rows[0].left_kind, "removed");
-        assert!(!rows[0].left_code.contains(&test_secret));
+        assert!(!rows[0].left_code.contains(test_secret));
         assert_eq!(rows[0].right_line_label, "10");
         assert_eq!(rows[0].right_prefix, "+");
         assert_eq!(rows[0].right_kind, "added");
@@ -2077,7 +2077,9 @@ mod tests {
             source_to_sink: None,
             attack_scenario: None,
             impact: None,
-            safe_code_example: Some("headers.insert(\"Content-Security-Policy\", \"default-src 'self'\")".to_string()),
+            safe_code_example: Some(
+                "headers.insert(\"Content-Security-Policy\", \"default-src 'self'\")".to_string(),
+            ),
             references: None,
             limitations: None,
         };
@@ -2124,8 +2126,10 @@ mod tests {
             assert!(dark_html.contains("diff-kind-added"));
             assert!(dark_html.contains("copyDiffSnippet(this)"));
             assert!(!dark_html.contains("<script>alert('xss')</script>"));
-            assert!(dark_html.contains("&lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;")
-                || dark_html.contains("&lt;script&gt;alert('xss')&lt;/script&gt;"));
+            assert!(
+                dark_html.contains("&lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;")
+                    || dark_html.contains("&lt;script&gt;alert('xss')&lt;/script&gt;")
+            );
 
             let classic_tpl = ClassicResultsTemplate { r: dark_tpl };
             let classic_html = classic_tpl.render().expect("classic template renders");
