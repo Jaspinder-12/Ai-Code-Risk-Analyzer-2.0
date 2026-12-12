@@ -19,7 +19,7 @@ gh repo fork Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --clone
 cd Ai-Code-Risk-Analyzer-2.0
 cp .env.example .env
 # Set GEMINI_API_KEY="your-actual-api-key" in .env
-# Optional cloud sync: set FIREBASE_* in .env or copy firebase-applet-config.example.json -> firebase-applet-config.json
+# Optional AI Code Risk Analyzer cloud sync (project: ai-code-risk-analyzer): set FIREBASE_* in .env or copy firebase-applet-config.example.json -> firebase-applet-config.json
 cargo test
 cargo run --release
 ```

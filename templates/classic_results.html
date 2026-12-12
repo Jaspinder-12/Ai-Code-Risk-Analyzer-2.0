@@ -649,9 +649,11 @@
 
           <p class="text-xs text-slate-700 leading-relaxed mb-2.5">{{ vuln.light_highlighted_description|safe }}</p>
 
+          {% if !vuln.has_side_by_side_diff %}
           {% if let Some(ev) = vuln.evidence %}
           {% if !ev.is_empty() %}
           <pre class="mb-2.5 p-2.5 rounded-lg bg-slate-50 border border-slate-200 font-mono text-xs text-slate-800 overflow-x-auto">{{ ev }}</pre>
+          {% endif %}
           {% endif %}
           {% endif %}
 
@@ -667,8 +669,62 @@
           <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
             <div class="font-semibold text-emerald-800 mb-1">Recommended Remediation</div>
             <div class="text-slate-700 leading-relaxed">{{ vuln.light_highlighted_fix|safe }}</div>
+            {% if vuln.has_side_by_side_diff %}
+            <div class="diff-viewer diff-light mt-2.5" data-side-by-side-diff>
+              <div class="diff-viewer-header">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <span class="diff-viewer-title">Original vs. Patched Snippet</span>
+                  <span class="diff-viewer-meta">
+                    <span class="diff-stat-del">-{{ vuln.diff_removed_count }}</span>
+                    <span aria-hidden="true" class="text-slate-400">&middot;</span>
+                    <span class="diff-stat-add">+{{ vuln.diff_added_count }}</span>
+                  </span>
+                </div>
+                {% if let Some(safe_ex) = vuln.safe_code_example %}
+                <button
+                  type="button"
+                  onclick="copyDiffSnippet(this)"
+                  data-patch="{{ safe_ex }}"
+                  class="diff-copy-btn"
+                  title="Copy patched code snippet"
+                >Copy Patch</button>
+                {% endif %}
+              </div>
+              <div class="diff-scroll">
+                <table class="diff-table" aria-label="Side-by-side original and patched code diff">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="diff-th-left">Original (Vulnerable)</th>
+                      <th scope="col" class="diff-th-right">Patched (Safe Replacement)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for row in vuln.diff_rows %}
+                    <tr>
+                      <td class="diff-cell diff-cell-left diff-kind-{{ row.left_kind }}">
+                        <div class="diff-row-inner">
+                          <span class="diff-line-num">{{ row.left_line_label }}</span>
+                          <span class="diff-sign" aria-hidden="true">{{ row.left_prefix }}</span>
+                          <code class="diff-code">{{ row.left_code }}</code>
+                        </div>
+                      </td>
+                      <td class="diff-cell diff-kind-{{ row.right_kind }}">
+                        <div class="diff-row-inner">
+                          <span class="diff-line-num">{{ row.right_line_label }}</span>
+                          <span class="diff-sign" aria-hidden="true">{{ row.right_prefix }}</span>
+                          <code class="diff-code">{{ row.right_code }}</code>
+                        </div>
+                      </td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            {% else %}
             {% if let Some(safe_ex) = vuln.safe_code_example %}
             <pre class="mt-2 p-2.5 rounded bg-white border border-slate-200 font-mono text-xs text-emerald-800 overflow-x-auto">{{ safe_ex }}</pre>
+            {% endif %}
             {% endif %}
           </div>
         </article>
@@ -738,6 +794,59 @@
             <div class="p-2.5 rounded bg-white border border-slate-200 font-mono text-[11px] text-emerald-800 leading-relaxed">
               <strong>Remediation:</strong> {{ vuln.light_highlighted_fix|safe }}
             </div>
+            {% if vuln.has_side_by_side_diff %}
+            <div class="diff-viewer diff-light mt-1" data-side-by-side-diff>
+              <div class="diff-viewer-header">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <span class="diff-viewer-title">Original vs. Patched Snippet</span>
+                  <span class="diff-viewer-meta">
+                    <span class="diff-stat-del">-{{ vuln.diff_removed_count }}</span>
+                    <span aria-hidden="true" class="text-slate-400">&middot;</span>
+                    <span class="diff-stat-add">+{{ vuln.diff_added_count }}</span>
+                  </span>
+                </div>
+                {% if let Some(safe_ex) = vuln.safe_code_example %}
+                <button
+                  type="button"
+                  onclick="copyDiffSnippet(this)"
+                  data-patch="{{ safe_ex }}"
+                  class="diff-copy-btn"
+                  title="Copy patched code snippet"
+                >Copy Patch</button>
+                {% endif %}
+              </div>
+              <div class="diff-scroll">
+                <table class="diff-table" aria-label="Side-by-side original and patched code diff">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="diff-th-left">Original (Vulnerable)</th>
+                      <th scope="col" class="diff-th-right">Patched (Safe Replacement)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for row in vuln.diff_rows %}
+                    <tr>
+                      <td class="diff-cell diff-cell-left diff-kind-{{ row.left_kind }}">
+                        <div class="diff-row-inner">
+                          <span class="diff-line-num">{{ row.left_line_label }}</span>
+                          <span class="diff-sign" aria-hidden="true">{{ row.left_prefix }}</span>
+                          <code class="diff-code">{{ row.left_code }}</code>
+                        </div>
+                      </td>
+                      <td class="diff-cell diff-kind-{{ row.right_kind }}">
+                        <div class="diff-row-inner">
+                          <span class="diff-line-num">{{ row.right_line_label }}</span>
+                          <span class="diff-sign" aria-hidden="true">{{ row.right_prefix }}</span>
+                          <code class="diff-code">{{ row.right_code }}</code>
+                        </div>
+                      </td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            {% endif %}
           </div>
           {% endfor %}
         </div>

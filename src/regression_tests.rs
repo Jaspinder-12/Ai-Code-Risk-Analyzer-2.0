@@ -528,6 +528,8 @@ async fn dual_mode_index_and_hamburger_menu_accessible() {
     assert!(body_root.contains("id=\"drawer-section-presets\""));
     assert!(body_root.contains("id=\"drawer-section-settings\""));
     assert!(body_root.contains("id=\"drawer-section-account\""));
+    assert!(body_root.contains("AI Code Risk Analyzer"));
+    assert!(!body_root.contains("dependable-circle-9cxst"));
     assert!(body_root.contains("Workbench"));
     assert!(body_root.contains("Classic View"));
     assert!(!body_root.contains("mobile-device-frame"));

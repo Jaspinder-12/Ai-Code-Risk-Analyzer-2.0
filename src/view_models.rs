@@ -232,6 +232,18 @@ impl HeatmapSummary {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiffRowView {
+    pub left_line_label: String,
+    pub left_prefix: &'static str,
+    pub left_code: String,
+    pub left_kind: &'static str,
+    pub right_line_label: String,
+    pub right_prefix: &'static str,
+    pub right_code: String,
+    pub right_kind: &'static str,
+}
+
 #[derive(Clone)]
 pub struct VulnerabilityView {
     pub severity: String,
@@ -258,6 +270,10 @@ pub struct VulnerabilityView {
     pub evidence: Option<String>,
     pub safe_code_example: Option<String>,
     pub flow_steps: Vec<String>,
+    pub diff_rows: Vec<DiffRowView>,
+    pub has_side_by_side_diff: bool,
+    pub diff_removed_count: usize,
+    pub diff_added_count: usize,
 }
 
 #[derive(Template)]
@@ -1108,6 +1124,13 @@ pub fn build_results_template(
                         })
                 });
 
+            let (diff_rows, diff_removed_count, diff_added_count) = build_side_by_side_diff(
+                v.evidence.as_deref(),
+                v.safe_code_example.as_deref(),
+                v.line_number,
+            );
+            let has_side_by_side_diff = !diff_rows.is_empty();
+
             VulnerabilityView {
                 severity: v.severity.clone(),
                 severity_badge_class,
@@ -1139,6 +1162,10 @@ pub fn build_results_template(
                 evidence: v.evidence.clone(),
                 safe_code_example: v.safe_code_example.clone(),
                 flow_steps,
+                diff_rows,
+                has_side_by_side_diff,
+                diff_removed_count,
+                diff_added_count,
             }
         })
         .collect();
@@ -1253,6 +1280,169 @@ pub fn build_results_template(
         raw_json_pretty,
         raw_json_compact,
     }
+}
+
+const MAX_DIFF_LINES: usize = 60;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DiffOp {
+    Equal(usize, usize),
+    Delete(usize),
+    Insert(usize),
+}
+
+fn normalize_diff_lines(raw: &str) -> Vec<String> {
+    let redacted = redact_secrets_in_text(raw);
+    let mut lines: Vec<String> = redacted
+        .lines()
+        .take(MAX_DIFF_LINES)
+        .map(|l| l.to_string())
+        .collect();
+    while lines.first().is_some_and(|l| l.trim().is_empty()) {
+        lines.remove(0);
+    }
+    while lines.last().is_some_and(|l| l.trim().is_empty()) {
+        lines.pop();
+    }
+    lines
+}
+
+/// Computes a line-aligned side-by-side diff between an original vulnerable snippet
+/// and a patched replacement snippet, pairing contiguous removals and additions.
+pub fn build_side_by_side_diff(
+    evidence: Option<&str>,
+    safe_code: Option<&str>,
+    anchor_line: usize,
+) -> (Vec<DiffRowView>, usize, usize) {
+    let Some(orig_raw) = evidence else {
+        return (Vec::new(), 0, 0);
+    };
+    let Some(patch_raw) = safe_code else {
+        return (Vec::new(), 0, 0);
+    };
+
+    let left = normalize_diff_lines(orig_raw);
+    let right = normalize_diff_lines(patch_raw);
+    if left.is_empty() || right.is_empty() {
+        return (Vec::new(), 0, 0);
+    }
+
+    let n = left.len();
+    let m = right.len();
+    let mut dp = vec![vec![0usize; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            dp[i][j] = if left[i] == right[j] {
+                dp[i + 1][j + 1] + 1
+            } else {
+                dp[i + 1][j].max(dp[i][j + 1])
+            };
+        }
+    }
+
+    let mut ops = Vec::new();
+    let (mut i, mut j) = (0usize, 0usize);
+    while i < n && j < m {
+        if left[i] == right[j] {
+            ops.push(DiffOp::Equal(i, j));
+            i += 1;
+            j += 1;
+        } else if dp[i + 1][j] >= dp[i][j + 1] {
+            ops.push(DiffOp::Delete(i));
+            i += 1;
+        } else {
+            ops.push(DiffOp::Insert(j));
+            j += 1;
+        }
+    }
+    while i < n {
+        ops.push(DiffOp::Delete(i));
+        i += 1;
+    }
+    while j < m {
+        ops.push(DiffOp::Insert(j));
+        j += 1;
+    }
+
+    let base_line = anchor_line.max(1);
+    let mut rows = Vec::new();
+    let mut removed_count = 0usize;
+    let mut added_count = 0usize;
+    let mut idx = 0usize;
+
+    while idx < ops.len() {
+        match ops[idx] {
+            DiffOp::Equal(li, rj) => {
+                rows.push(DiffRowView {
+                    left_line_label: (base_line + li).to_string(),
+                    left_prefix: " ",
+                    left_code: left[li].clone(),
+                    left_kind: "context",
+                    right_line_label: (base_line + rj).to_string(),
+                    right_prefix: " ",
+                    right_code: right[rj].clone(),
+                    right_kind: "context",
+                });
+                idx += 1;
+            }
+            DiffOp::Delete(_) | DiffOp::Insert(_) => {
+                let mut dels = Vec::new();
+                let mut ins = Vec::new();
+                while idx < ops.len() {
+                    match ops[idx] {
+                        DiffOp::Delete(li) => {
+                            dels.push(li);
+                            idx += 1;
+                        }
+                        DiffOp::Insert(rj) => {
+                            ins.push(rj);
+                            idx += 1;
+                        }
+                        DiffOp::Equal(_, _) => break,
+                    }
+                }
+                removed_count += dels.len();
+                added_count += ins.len();
+                let paired = dels.len().max(ins.len());
+                for k in 0..paired {
+                    let (left_line_label, left_prefix, left_code, left_kind) =
+                        if let Some(&li) = dels.get(k) {
+                            (
+                                (base_line + li).to_string(),
+                                "-",
+                                left[li].clone(),
+                                "removed",
+                            )
+                        } else {
+                            (String::new(), "", String::new(), "empty")
+                        };
+                    let (right_line_label, right_prefix, right_code, right_kind) =
+                        if let Some(&rj) = ins.get(k) {
+                            (
+                                (base_line + rj).to_string(),
+                                "+",
+                                right[rj].clone(),
+                                "added",
+                            )
+                        } else {
+                            (String::new(), "", String::new(), "empty")
+                        };
+                    rows.push(DiffRowView {
+                        left_line_label,
+                        left_prefix,
+                        left_code,
+                        left_kind,
+                        right_line_label,
+                        right_prefix,
+                        right_code,
+                        right_kind,
+                    });
+                }
+            }
+        }
+    }
+
+    (rows, removed_count, added_count)
 }
 
 #[cfg(test)]
@@ -1797,5 +1987,154 @@ mod tests {
         let html = tpl.render().expect("template renders");
         assert!(!html.contains("javascript:alert"));
         assert!(!html.contains("data:text/html"));
+    }
+
+    #[test]
+    fn side_by_side_diff_aligns_context_and_paired_changes_without_raw_secrets() {
+        let test_secret = concat!("ghp_", "A1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q7R8");
+        let original = format!("token = \"{}\"\ncursor.execute('SELECT ' + x)", test_secret);
+        let patched = "token = os.environ[\"API_TOKEN\"]\ncursor.execute('SELECT ' + x)\nconn.commit()";
+
+        let (rows, removed, added) =
+            build_side_by_side_diff(Some(&original), Some(patched), 10);
+
+        assert_eq!(removed, 1);
+        assert_eq!(added, 2);
+        assert_eq!(rows.len(), 3);
+
+        // Line 10: secret-redacted removed line paired with safe env lookup addition
+        assert_eq!(rows[0].left_line_label, "10");
+        assert_eq!(rows[0].left_prefix, "-");
+        assert_eq!(rows[0].left_kind, "removed");
+        assert!(!rows[0].left_code.contains(&test_secret));
+        assert_eq!(rows[0].right_line_label, "10");
+        assert_eq!(rows[0].right_prefix, "+");
+        assert_eq!(rows[0].right_kind, "added");
+
+        // Line 11: unchanged shared context line
+        assert_eq!(rows[1].left_kind, "context");
+        assert_eq!(rows[1].right_kind, "context");
+        assert_eq!(rows[1].left_code, "cursor.execute('SELECT ' + x)");
+
+        // Line 12: extra added line padded cleanly on the left
+        assert_eq!(rows[2].left_kind, "empty");
+        assert_eq!(rows[2].right_kind, "added");
+        assert_eq!(rows[2].right_line_label, "12");
+    }
+
+    #[test]
+    fn side_by_side_diff_renders_in_workbench_and_classic_templates_with_xss_escaping() {
+        let paired_vuln = Vulnerability {
+            vuln_type: "SQL Injection".to_string(),
+            severity: "High".to_string(),
+            line_number: 42,
+            description: "Unsanitized SQL query interpolation".to_string(),
+            fix_suggestion: "Use parameterized placeholders".to_string(),
+            confidence_score: Some(0.95),
+            rule_id: Some("ACR-PY-SQLI".to_string()),
+            name: None,
+            category: None,
+            cwe_id: Some("CWE-89".to_string()),
+            cwe_url: None,
+            attack_mapping: None,
+            disposition: Some(FindingDisposition::Confirmed),
+            file_path: None,
+            column_number: None,
+            end_line: None,
+            evidence: Some(
+                "query = f\"SELECT * FROM users WHERE id={user_id}\"\n# <script>alert('xss')</script>"
+                    .to_string(),
+            ),
+            source_to_sink: None,
+            attack_scenario: None,
+            impact: None,
+            safe_code_example: Some(
+                "cursor.execute(\"SELECT * FROM users WHERE id = %s\", (user_id,))"
+                    .to_string(),
+            ),
+            references: None,
+            limitations: None,
+        };
+
+        let unpaired_vuln = Vulnerability {
+            vuln_type: "Missing Security Header".to_string(),
+            severity: "Low".to_string(),
+            line_number: 5,
+            description: "Missing CSP header".to_string(),
+            fix_suggestion: "Add Content-Security-Policy header".to_string(),
+            confidence_score: Some(0.8),
+            rule_id: None,
+            name: None,
+            category: None,
+            cwe_id: None,
+            cwe_url: None,
+            attack_mapping: None,
+            disposition: Some(FindingDisposition::Informational),
+            file_path: None,
+            column_number: None,
+            end_line: None,
+            evidence: None,
+            source_to_sink: None,
+            attack_scenario: None,
+            impact: None,
+            safe_code_example: Some("headers.insert(\"Content-Security-Policy\", \"default-src 'self'\")".to_string()),
+            references: None,
+            limitations: None,
+        };
+
+        let sample = AnalysisResponse {
+            status: "success".to_string(),
+            risk_level: Some("High".to_string()),
+            vulnerabilities: Some(vec![paired_vuln, unpaired_vuln]),
+            confidence_score: Some(0.95),
+            provider: Some("Test Engine".to_string()),
+            static_findings_count: Some(2),
+            static_findings: None,
+            language: Some("Python".to_string()),
+            message: None,
+            note: None,
+            summary: None,
+            risk_explanation: None,
+            capabilities: None,
+            advisory_status: None,
+            registry_version: None,
+            suppressed_count: None,
+            parser_warnings: None,
+        };
+
+        for tab in ["cards", "mitigation"] {
+            let dark_tpl = build_results_template(
+                "audit_diff".to_string(),
+                &sample,
+                ResultsRenderParams {
+                    code: "query = ''\n",
+                    selected_severity: "ALL",
+                    selected_cwe: "ALL",
+                    min_confidence: 0,
+                    search_query: "",
+                    active_tab: tab,
+                    should_record_history: false,
+                },
+            );
+            let dark_html = dark_tpl.render().expect("dark template renders");
+            assert_eq!(dark_html.matches("data-side-by-side-diff").count(), 1);
+            assert!(dark_html.contains("Original (Vulnerable)"));
+            assert!(dark_html.contains("Patched (Safe Replacement)"));
+            assert!(dark_html.contains("diff-kind-removed"));
+            assert!(dark_html.contains("diff-kind-added"));
+            assert!(dark_html.contains("copyDiffSnippet(this)"));
+            assert!(!dark_html.contains("<script>alert('xss')</script>"));
+            assert!(dark_html.contains("&lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;")
+                || dark_html.contains("&lt;script&gt;alert('xss')&lt;/script&gt;"));
+
+            let classic_tpl = ClassicResultsTemplate { r: dark_tpl };
+            let classic_html = classic_tpl.render().expect("classic template renders");
+            assert_eq!(classic_html.matches("data-side-by-side-diff").count(), 1);
+            assert!(classic_html.contains("diff-viewer diff-light"));
+            assert!(classic_html.contains("Original (Vulnerable)"));
+            assert!(classic_html.contains("Patched (Safe Replacement)"));
+            assert!(classic_html.contains("copyDiffSnippet(this)"));
+            assert!(!classic_html.contains("<script>alert('xss')</script>"));
+        }
     }
 }

@@ -1,4 +1,5 @@
 {
+  "appName": "AI Code Risk Analyzer",
   "projectId": "YOUR_FIREBASE_PROJECT_ID",
   "appId": "YOUR_FIREBASE_APP_ID",
   "apiKey": "YOUR_FIREBASE_API_KEY",

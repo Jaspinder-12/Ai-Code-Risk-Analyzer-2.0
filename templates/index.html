@@ -1097,6 +1097,40 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       });
     }
 
+    function copyDiffSnippet(btn) {
+      const raw = btn.getAttribute('data-patch');
+      if (!raw) return;
+      const onSuccess = () => {
+        const orig = btn.textContent;
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = orig; }, 1600);
+      };
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(raw).then(onSuccess).catch(() => {
+          if (typeof window.showWorkbenchNotice === 'function') {
+            window.showWorkbenchNotice('Clipboard copy was blocked by the browser.');
+          }
+        });
+      } else {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = raw;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          onSuccess();
+        } catch (_) {
+          if (typeof window.showWorkbenchNotice === 'function') {
+            window.showWorkbenchNotice('Clipboard copy is unavailable in this context.');
+          }
+        }
+      }
+    }
+
     function toggleClassicCweTooltip(triggerBtn) {
       const panelId = triggerBtn.getAttribute('aria-controls');
       const panel = panelId ? document.getElementById(panelId) : null;
@@ -1944,7 +1978,9 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
         const patchModal = document.getElementById('batch-patch-modal');
         if (patchModal) patchModal.remove();
         exitHeatmap3DFullscreen();
-        closeClassicCweExplanations();
+        if (typeof closeAllClassicCweExplanations === 'function') {
+          closeAllClassicCweExplanations();
+        }
         closeHistoryDrawer();
         closeUploadModal();
         closeNavDrawer();
@@ -2068,23 +2104,31 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
 
     function triggerDrawerExport(format) {
       closeNavDrawer();
-      if (format === 'json') {
-        const jsonBtn = document.querySelector('button[onclick*="exportAuditJson"], button[onclick*="exportJson"], [id*="json"]');
-        if (jsonBtn) { jsonBtn.click(); return; }
-      } else if (format === 'csv') {
-        const csvBtn = document.querySelector('button[onclick*="exportAuditCsv"], button[onclick*="exportCsv"], [id*="csv"]');
-        if (csvBtn) { csvBtn.click(); return; }
-      } else if (format === 'pdf') {
-        const pdfBtn = document.querySelector('button[onclick*="print"], button[onclick*="Pdf"], [id*="pdf"]');
-        if (pdfBtn) { pdfBtn.click(); return; }
-      }
-      // Fallback: trigger general print or show notice
-      if (format === 'pdf') {
-        window.print();
-      } else {
-        if (typeof window.showWorkbenchNotice === 'function') {
-          window.showWorkbenchNotice('Exporting ' + format.toUpperCase() + ' report for current audit session...');
+      const safeFmt = String(format || '').toLowerCase();
+      const containers = [
+        document.getElementById('results-panel'),
+        document.getElementById('classic-results')
+      ].filter(Boolean);
+      if (['json', 'csv', 'pdf', 'zip'].includes(safeFmt)) {
+        for (const root of containers) {
+          const exportLink = root.querySelector(`a[href*="/api/export/${safeFmt}"]`);
+          if (exportLink) {
+            exportLink.click();
+            return;
+          }
         }
+      }
+      if (safeFmt === 'json') {
+        for (const root of containers) {
+          const copyBtn = root.querySelector('button[onclick*="copyAuditJson"]');
+          if (copyBtn) { copyBtn.click(); return; }
+        }
+      } else if (safeFmt === 'pdf') {
+        window.print();
+        return;
+      }
+      if (typeof window.showWorkbenchNotice === 'function') {
+        window.showWorkbenchNotice('Run a security scan first to export a ' + safeFmt.toUpperCase() + ' report.');
       }
     }
 
@@ -2184,10 +2228,18 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ audit_id: auditId || '' })
         });
-        const data = await res.json();
-        if (!res.ok || !data.success) {
+        const rawText = await res.text();
+        let data = null;
+        try {
+          data = rawText ? JSON.parse(rawText) : null;
+        } catch (_) {
+          data = null;
+        }
+        if (!res.ok || !data || !data.success) {
           if (typeof window.showWorkbenchNotice === 'function') {
-            window.showWorkbenchNotice(data.error || 'Failed to generate batch remediation patch.');
+            window.showWorkbenchNotice(
+              (data && data.error) || `Failed to generate batch remediation patch (HTTP ${res.status}).`
+            );
           }
           return;
         }

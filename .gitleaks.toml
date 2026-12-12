@@ -36,6 +36,7 @@ paths = [
   '''^src/regression_tests\.rs$''',
   '''^src/handlers\.rs$''',
   '''^src/view_models\.rs$''',
+  '''^\.agents/''',
 ]
 regexes = [
   '''YOUR_FIREBASE_[A-Z0-9_]+''',

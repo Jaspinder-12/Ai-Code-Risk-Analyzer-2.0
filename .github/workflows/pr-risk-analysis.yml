@@ -1,0 +1,175 @@
+name: PR AI Code Risk Analysis
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  analyze-pr-risk:
+    name: Run AI Code Risk Analyzer on PR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2.7.8
+
+      - name: Build AI Code Risk Analyzer
+        run: cargo build --release --locked
+
+      - name: Collect changed PR files and run analyzer
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
+          git diff --name-only --diff-filter=ACMR "origin/${GITHUB_BASE_REF}" HEAD > /tmp/changed_files.txt
+          ./target/release/ai_code_risk_analyzer &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+
+          EXT_TO_LANG = {
+              ".py": "python",
+              ".js": "javascript",
+              ".mjs": "javascript",
+              ".cjs": "javascript",
+              ".ts": "typescript",
+              ".tsx": "typescript",
+              ".rs": "rust",
+              ".go": "go",
+              ".java": "java",
+              ".php": "php",
+              ".rb": "ruby",
+              ".cs": "csharp",
+              ".c": "c",
+              ".cpp": "cpp",
+              ".sh": "bash",
+              ".yml": "yaml",
+              ".yaml": "yaml",
+          }
+
+          with open("/tmp/changed_files.txt", "r", encoding="utf-8") as fh:
+              paths = [line.strip() for line in fh if line.strip()]
+
+          files_payload = []
+          for rel in paths:
+              if not os.path.isfile(rel):
+                  continue
+              _, ext = os.path.splitext(rel.lower())
+              if ext not in EXT_TO_LANG and os.path.basename(rel) not in {"Dockerfile", "Cargo.toml", "package.json", "requirements.txt"}:
+                  continue
+              if os.path.getsize(rel) > 256 * 1024:
+                  continue
+              with open(rel, "r", encoding="utf-8", errors="replace") as src:
+                  files_payload.append({
+                      "path": rel,
+                      "code": src.read(),
+                      "language": EXT_TO_LANG.get(ext, "auto"),
+                  })
+
+          lines = [
+              "<!-- ai-code-risk-analyzer-pr-report -->",
+              "## AI Code Risk Analyzer — Pull Request Security Report",
+              "",
+          ]
+
+          if not files_payload:
+              lines.append("No supported source or configuration files were modified in this pull request.")
+              with open("/tmp/pr-risk-report.md", "w", encoding="utf-8") as out:
+                  out.write("\n".join(lines) + "\n")
+              raise SystemExit(0)
+
+          req = urllib.request.Request(
+              "http://127.0.0.1:3000/api/analyze-bundle",
+              data=json.dumps({"files": files_payload}).encode("utf-8"),
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=60) as resp:
+              result = json.loads(resp.read().decode("utf-8"))
+
+          risk = result.get("risk_level", "Unknown")
+          vulns = result.get("vulnerabilities") or []
+          lines.append(f"- **Overall Risk Level:** `{risk}`")
+          lines.append(f"- **Files Scanned:** {len(files_payload)}")
+          lines.append(f"- **Total Findings:** {len(vulns)}")
+          lines.append("")
+
+          if vulns:
+              lines.append("| Severity | File | Line | Type | CWE | Summary |")
+              lines.append("| --- | --- | --- | --- | --- | --- |")
+              for v in vulns[:30]:
+                  sev = str(v.get("severity", "Medium")).replace("|", "\\|")
+                  fp = str(v.get("file_path") or "—").replace("|", "\\|")
+                  ln = v.get("line_number", 0)
+                  vt = str(v.get("vuln_type") or v.get("type") or "Finding").replace("|", "\\|")
+                  cwe = str(v.get("cwe_id") or "—").replace("|", "\\|")
+                  desc = str(v.get("description") or "").replace("\n", " ").replace("|", "\\|")[:140]
+                  lines.append(f"| {sev} | `{fp}` | {ln} | {vt} | {cwe} | {desc} |")
+          else:
+              lines.append("No security vulnerabilities detected across the changed files.")
+
+          with open("/tmp/pr-risk-report.md", "w", encoding="utf-8") as out:
+              out.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Post or update PR comment
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('/tmp/pr-risk-report.md', 'utf8');
+            const marker = '<!-- ai-code-risk-analyzer-pr-report -->';
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (c) => c.user?.type === 'Bot' && typeof c.body === 'string' && c.body.includes(marker)
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }

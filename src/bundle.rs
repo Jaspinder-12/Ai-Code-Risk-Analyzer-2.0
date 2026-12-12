@@ -35,6 +35,7 @@ const INCLUDE_FILES: &[&str] = &[
     "scripts/install-hooks.sh",
     "scripts/pre-commit-security.sh",
     ".github/workflows/ci.yml",
+    ".github/workflows/pr-risk-analysis.yml",
     ".github/workflows/rust-ci.yml",
     ".github/workflows/secret-hygiene.yml",
     ".github/workflows/security-scan.yml",

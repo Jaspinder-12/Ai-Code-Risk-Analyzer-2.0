@@ -67,7 +67,7 @@
     },
     "SavedScan": {
       "title": "SavedScan",
-      "description": "Persisted AICodeRisk security audit record belonging to a signed-in user.",
+      "description": "Persisted AI Code Risk Analyzer security audit record belonging to a signed-in user.",
       "type": "object",
       "properties": {
         "ownerId": {

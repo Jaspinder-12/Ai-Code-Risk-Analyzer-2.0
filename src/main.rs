@@ -60,12 +60,32 @@ base-uri 'self'; \
 frame-ancestors 'self' https://aistudio.google.com https://*.usercontent.goog https://*.googleusercontent.com";
 
 pub fn build_http_client() -> reqwest::Client {
-    reqwest::Client::builder()
+    let mut builder = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(20))
-        .redirect(reqwest::redirect::Policy::limited(2))
-        .build()
-        .expect("reqwest HTTP client builds cleanly")
+        .redirect(reqwest::redirect::Policy::limited(2));
+
+    if let Ok(cert_path) = std::env::var("SSL_CERT_FILE") {
+        let trimmed = cert_path.trim();
+        if !trimmed.is_empty() {
+            if let Ok(pem_bytes) = std::fs::read(trimmed) {
+                match reqwest::Certificate::from_pem_bundle(&pem_bytes) {
+                    Ok(certs) => {
+                        for cert in certs {
+                            builder = builder.add_root_certificate(cert);
+                        }
+                    }
+                    Err(_) => {
+                        if let Ok(cert) = reqwest::Certificate::from_pem(&pem_bytes) {
+                            builder = builder.add_root_certificate(cert);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    builder.build().expect("reqwest HTTP client builds cleanly")
 }
 
 async fn security_headers_middleware(req: axum::extract::Request, next: Next) -> Response {

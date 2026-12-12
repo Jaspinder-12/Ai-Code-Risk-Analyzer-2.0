@@ -44,3 +44,14 @@ Installed under `.agents/skills/` (MIT License):
 14. **`writing-skills`** (`.agents/skills/writing-skills/SKILL.md`): Author, edit, and verify agent skills prior to deployment.
 15. **`diagnosing-superpowers`** (`.agents/skills/diagnosing-superpowers/SKILL.md`): Diagnose skill activation or session behavior issues.
 
+---
+
+# Installed Token Optimizer Skills (`https://github.com/alexgreensh/token-optimizer`)
+
+Installed under `.agents/skills/` (PolyForm Noncommercial License 1.0.0) and wired into `.agent/rules/token-optimizer.md` and `~/.gemini/config/plugins/token-optimizer`:
+
+1. **`token-optimizer`** (`.agents/skills/token-optimizer/SKILL.md`): Audits agent context-window waste, applies tiered memory/instruction cleanup, compresses command & test outputs (`bash_compress.py`, `go_cargo_test_compress.py`), outlines large files (`outline.py`, `structure_map.py`), and measures savings.
+2. **`token-coach`** (`.agents/skills/token-coach/SKILL.md`): Analyzes 30-day session trends, routing efficiency, and behavioral token waste with concrete fixes.
+3. **`token-dashboard`** (`.agents/skills/token-dashboard/SKILL.md`): Serves the local HTML token-efficiency and cost tracking dashboard.
+4. **`resume-checkpoint`** (`.agents/skills/resume-checkpoint/SKILL.md`): Captures lean structured checkpoints before context compaction or cold session handoff.
+5. **`fleet-auditor`** (`.agents/skills/fleet-auditor/SKILL.md`): Audits multi-workspace/fleet agent setups for redundant context tax and compliance.

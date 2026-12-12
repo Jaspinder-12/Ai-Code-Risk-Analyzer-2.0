@@ -916,7 +916,7 @@ pub async fn api_batch_remediate_handler(
     {
         Ok(patch) => Json(json!({ "success": true, "patch": patch })).into_response(),
         Err(err) => (
-            StatusCode::BAD_GATEWAY,
+            StatusCode::UNPROCESSABLE_ENTITY,
             Json(json!({ "success": false, "error": err })),
         )
             .into_response(),

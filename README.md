@@ -13,8 +13,16 @@
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-Edition%202021-orange.svg" alt="Rust Edition 2021" /></a>
   <a href="https://github.com/tokio-rs/axum"><img src="https://img.shields.io/badge/Backend-Axum%200.7-blue.svg" alt="Backend: Axum 0.7" /></a>
   <a href="https://htmx.org/"><img src="https://img.shields.io/badge/UI-Askama%20%2B%20HTMX%20%2B%20Three.js-cyan.svg" alt="UI: Askama + HTMX + Three.js" /></a>
+  <a href="https://ais-pre-vpii5ntwxci5uiptqt6z26-158633187933.asia-southeast1.run.app"><img src="https://img.shields.io/badge/Live%20App-Try%20AICodeRisk-0891b2.svg" alt="Live App: AICodeRisk" /></a>
   <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions"><img src="https://img.shields.io/badge/CI%20%26%20Security-GitHub%20Actions-emerald.svg" alt="CI & Security: GitHub Actions" /></a>
 </p>
+
+---
+
+## Live Application
+
+- **Hosted Workbench**: [https://ais-pre-vpii5ntwxci5uiptqt6z26-158633187933.asia-southeast1.run.app](https://ais-pre-vpii5ntwxci5uiptqt6z26-158633187933.asia-southeast1.run.app)
+- **Classic Light View**: [https://ais-pre-vpii5ntwxci5uiptqt6z26-158633187933.asia-southeast1.run.app/?mode=classic](https://ais-pre-vpii5ntwxci5uiptqt6z26-158633187933.asia-southeast1.run.app/?mode=classic)
 
 ---
 
@@ -92,7 +100,7 @@ Browser (HTMX + Tailwind + Line-Numbered Code Editor + 3D Heatmap + History Draw
 
 - **Rust**: `1.85+` (`rustup`, `cargo`, `rustc`)
 - **Google Gemini API Key** *(optional)*: Enables AI-powered contextual explanations; when omitted, the analyzer runs in deterministic Rust SAST mode.
-- **Firebase Config** *(optional)*: Enables Google Sign-In and Firestore cloud scan history sync.
+- **Firebase Config** *(optional)*: Enables Google Sign-In and Firestore cloud scan history sync for the **AI Code Risk Analyzer** (`ai-code-risk-analyzer`) cloud workspace.
 
 ### Run Locally
 
@@ -103,7 +111,7 @@ cd Ai-Code-Risk-Analyzer-2.0
 
 # 2. Configure environment variables
 cp .env.example .env
-# Edit .env and optionally set GEMINI_API_KEY and/or FIREBASE_* values
+# Edit .env and optionally set GEMINI_API_KEY and/or FIREBASE_* values for AI Code Risk Analyzer
 # Alternative Firebase setup: cp firebase-applet-config.example.json firebase-applet-config.json
 
 # 3. Run the Rust test suite
@@ -115,7 +123,7 @@ cargo run --release
 
 Open **`http://localhost:3000`** in your browser.
 
-> **Startup Firebase Validation**: When `FIREBASE_*` environment variables or `firebase-applet-config.json` are provided, `validate_firebase_config()` verifies configuration completeness, rejects stray quotes/placeholders, and logs exact missing `.env` variable names to `stderr` before binding port `3000`.
+> **Startup Firebase Validation**: When `FIREBASE_*` environment variables or `firebase-applet-config.json` are provided for **AI Code Risk Analyzer**, `validate_firebase_config()` verifies configuration completeness, rejects stray quotes/placeholders, and logs exact missing `.env` variable names to `stderr` before binding port `3000`.
 
 ---
 
