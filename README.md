@@ -14,7 +14,7 @@
   <a href="https://github.com/tokio-rs/axum"><img src="https://img.shields.io/badge/Backend-Axum%200.7-blue.svg" alt="Backend: Axum 0.7" /></a>
   <a href="https://htmx.org/"><img src="https://img.shields.io/badge/UI-Askama%20%2B%20HTMX%20%2B%20Three.js-cyan.svg" alt="UI: Askama + HTMX + Three.js" /></a>
   <a href="https://ai-code-risk-analyzer.ai.studio"><img src="https://img.shields.io/badge/Live%20App-Try%20AICodeRisk-0891b2.svg" alt="Live App: AICodeRisk" /></a>
-  <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions"><img src="https://img.shields.io/badge/CI%20%26%20Security-GitHub%20Actions-emerald.svg" alt="CI & Security: GitHub Actions" /></a>
+  <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions/workflows/ci.yml"><img src="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions/workflows/ci.yml/badge.svg?branch=main" alt="Rust CI Quality Gate &amp; Build Verification" /></a>
 </p>
 
 ---

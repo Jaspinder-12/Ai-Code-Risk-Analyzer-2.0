@@ -60,6 +60,28 @@
         onclick="openUploadModal()"
         class="{% if mode == "classic" %}text-slate-600 hover:text-slate-900{% else %}text-slate-400 hover:text-slate-200{% endif %} transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >Upload Guide</button>
+
+      <a
+        href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions/workflows/ci.yml"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="View Rust CI Quality Gate &amp; Build Verification runs on GitHub Actions"
+        aria-label="Rust CI workflow status on GitHub Actions"
+        class="inline-flex items-center shrink-0 whitespace-nowrap rounded transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 {% if mode == "classic" %}focus-visible:ring-orange-500{% else %}focus-visible:ring-cyan-500{% endif %}"
+      >
+        <img
+          src="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions/workflows/ci.yml/badge.svg?branch=main"
+          alt="Rust CI Quality Gate &amp; Build Verification"
+          height="20"
+          referrerpolicy="no-referrer"
+          class="h-5 w-auto rounded block"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';"
+        />
+        <span
+          style="display:none"
+          class="items-center px-2 py-1 rounded border text-[11px] font-semibold leading-none whitespace-nowrap {% if mode == "classic" %}bg-white text-slate-700 border-slate-300{% else %}bg-slate-900 text-slate-300 border-slate-700{% endif %}"
+        >Rust CI</span>
+      </a>
     </nav>
 
     <!-- Zone 3: Account Sync, Primary Action & Mobile Hamburger Trigger -->
@@ -550,12 +572,104 @@
             <button type="submit" class="px-5 py-2 frost-cta-orange rounded-lg text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0">
               Analyze Code
             </button>
-            <span id="classic-spinner" class="htmx-indicator text-slate-600 italic text-xs">Analyzing source code... Please wait.</span>
           </div>
 
           <span id="editor-stats" class="text-xs text-slate-500 font-mono tabular-nums">({{ initial_lines.len() }} lines)</span>
         </div>
       </form>
+
+      <div
+        id="classic-spinner"
+        role="status"
+        aria-live="polite"
+        data-scan-progress-panel="classic"
+        class="htmx-indicator scan-progress-card scan-progress-light"
+      >
+        <div class="scan-progress-header">
+          <div>
+            <div class="scan-progress-title">Analyzing Source Code</div>
+            <div id="classic-scan-context-label" class="scan-progress-subtitle">Initializing static &amp; AI pipeline...</div>
+          </div>
+          <div class="scan-progress-metrics">
+            <span id="classic-scan-progress-pct">16%</span>
+            <span class="scan-progress-sep" aria-hidden="true">·</span>
+            <span id="classic-scan-elapsed-time" class="scan-progress-elapsed">0.0s</span>
+          </div>
+        </div>
+
+        <div
+          id="classic-scan-progressbar"
+          role="progressbar"
+          aria-label="Security scan progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="16"
+          class="scan-progress-track"
+        >
+          <div id="classic-scan-progress-fill" class="scan-progress-fill" style="--scan-progress: 0.16;">
+            <span class="scan-progress-shimmer" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <ol class="scan-step-list">
+          <li class="scan-step-row" data-scan-step="0" data-step-state="active">
+            <div class="scan-step-main">
+              <span class="scan-step-marker" aria-hidden="true">
+                <span class="scan-step-num">01</span>
+                <span class="scan-step-spinner"></span>
+                <svg class="scan-step-check" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              </span>
+              <div class="scan-step-copy">
+                <span class="scan-step-name">Parse AST &amp; resolve language</span>
+                <span class="scan-step-detail">Tree-sitter syntax &amp; scope graph</span>
+              </div>
+            </div>
+            <span class="scan-step-status">Running</span>
+          </li>
+          <li class="scan-step-row" data-scan-step="1" data-step-state="pending">
+            <div class="scan-step-main">
+              <span class="scan-step-marker" aria-hidden="true">
+                <span class="scan-step-num">02</span>
+                <span class="scan-step-spinner"></span>
+                <svg class="scan-step-check" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              </span>
+              <div class="scan-step-copy">
+                <span class="scan-step-name">Run taint &amp; security rules</span>
+                <span class="scan-step-detail">Injection, deserialization &amp; hooks</span>
+              </div>
+            </div>
+            <span class="scan-step-status">Queued</span>
+          </li>
+          <li class="scan-step-row" data-scan-step="2" data-step-state="pending">
+            <div class="scan-step-main">
+              <span class="scan-step-marker" aria-hidden="true">
+                <span class="scan-step-num">03</span>
+                <span class="scan-step-spinner"></span>
+                <svg class="scan-step-check" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              </span>
+              <div class="scan-step-copy">
+                <span class="scan-step-name">Scan secrets &amp; supply chain</span>
+                <span class="scan-step-detail">Entropy redaction, CI/CD &amp; manifests</span>
+              </div>
+            </div>
+            <span class="scan-step-status">Queued</span>
+          </li>
+          <li class="scan-step-row" data-scan-step="3" data-step-state="pending">
+            <div class="scan-step-main">
+              <span class="scan-step-marker" aria-hidden="true">
+                <span class="scan-step-num">04</span>
+                <span class="scan-step-spinner"></span>
+                <svg class="scan-step-check" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              </span>
+              <div class="scan-step-copy">
+                <span class="scan-step-name">Synthesize risk &amp; AI audit</span>
+                <span class="scan-step-detail">CWE/ATT&amp;CK scoring &amp; Gemini review</span>
+              </div>
+            </div>
+            <span class="scan-step-status">Queued</span>
+          </li>
+        </ol>
+      </div>
 
       <div id="classic-results" class="pt-2 border-t border-slate-200 flex flex-col gap-4">
         <div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center">
@@ -697,10 +811,97 @@
 
     <!-- Right Column: Analysis Results Panel -->
     <div class="lg:col-span-5 flex flex-col gap-4 relative">
-      <div id="scan-indicator" class="htmx-indicator bg-slate-900/90 border border-slate-800 rounded-xl p-8 flex flex-col items-center justify-center text-center min-h-[200px] shadow-xl">
-        <div class="w-12 h-12 rounded-full border-4 border-cyan-500/20 border-t-cyan-500 animate-spin mb-3"></div>
-        <div class="text-sm font-semibold text-slate-200">Analyzing Source Code...</div>
-        <p class="text-xs text-slate-400 mt-1">Running multi-language static rules and Gemini AI audit.</p>
+      <div
+        id="scan-indicator"
+        role="status"
+        aria-live="polite"
+        data-scan-progress-panel="workbench"
+        class="htmx-indicator scan-progress-card"
+      >
+        <div class="scan-progress-header">
+          <div>
+            <div class="scan-progress-title">Analyzing Source Code</div>
+            <div id="scan-context-label" class="scan-progress-subtitle">Initializing multi-language static &amp; AI pipeline...</div>
+          </div>
+          <div class="scan-progress-metrics">
+            <span id="scan-progress-pct">16%</span>
+            <span class="scan-progress-sep" aria-hidden="true">·</span>
+            <span id="scan-elapsed-time" class="scan-progress-elapsed">0.0s</span>
+          </div>
+        </div>
+
+        <div
+          id="scan-progressbar"
+          role="progressbar"
+          aria-label="Security scan progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="16"
+          class="scan-progress-track"
+        >
+          <div id="scan-progress-fill" class="scan-progress-fill" style="--scan-progress: 0.16;">
+            <span class="scan-progress-shimmer" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <ol class="scan-step-list">
+          <li class="scan-step-row" data-scan-step="0" data-step-state="active">
+            <div class="scan-step-main">
+              <span class="scan-step-marker" aria-hidden="true">
+                <span class="scan-step-num">01</span>
+                <span class="scan-step-spinner"></span>
+                <svg class="scan-step-check" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              </span>
+              <div class="scan-step-copy">
+                <span class="scan-step-name">Parse AST &amp; resolve language</span>
+                <span class="scan-step-detail">Tree-sitter syntax &amp; scope graph</span>
+              </div>
+            </div>
+            <span class="scan-step-status">Running</span>
+          </li>
+          <li class="scan-step-row" data-scan-step="1" data-step-state="pending">
+            <div class="scan-step-main">
+              <span class="scan-step-marker" aria-hidden="true">
+                <span class="scan-step-num">02</span>
+                <span class="scan-step-spinner"></span>
+                <svg class="scan-step-check" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              </span>
+              <div class="scan-step-copy">
+                <span class="scan-step-name">Run taint &amp; security rules</span>
+                <span class="scan-step-detail">Injection, deserialization &amp; hooks</span>
+              </div>
+            </div>
+            <span class="scan-step-status">Queued</span>
+          </li>
+          <li class="scan-step-row" data-scan-step="2" data-step-state="pending">
+            <div class="scan-step-main">
+              <span class="scan-step-marker" aria-hidden="true">
+                <span class="scan-step-num">03</span>
+                <span class="scan-step-spinner"></span>
+                <svg class="scan-step-check" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              </span>
+              <div class="scan-step-copy">
+                <span class="scan-step-name">Scan secrets &amp; supply chain</span>
+                <span class="scan-step-detail">Entropy redaction, CI/CD &amp; manifests</span>
+              </div>
+            </div>
+            <span class="scan-step-status">Queued</span>
+          </li>
+          <li class="scan-step-row" data-scan-step="3" data-step-state="pending">
+            <div class="scan-step-main">
+              <span class="scan-step-marker" aria-hidden="true">
+                <span class="scan-step-num">04</span>
+                <span class="scan-step-spinner"></span>
+                <svg class="scan-step-check" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              </span>
+              <div class="scan-step-copy">
+                <span class="scan-step-name">Synthesize risk &amp; AI audit</span>
+                <span class="scan-step-detail">CWE/ATT&amp;CK scoring &amp; Gemini review</span>
+              </div>
+            </div>
+            <span class="scan-step-status">Queued</span>
+          </li>
+        </ol>
       </div>
 
       <div id="results-panel" class="flex flex-col gap-4 flex-1">
@@ -1838,9 +2039,172 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       refreshRiskTrendline();
     }
 
+    const ScanProgressController = (function() {
+      const STEP_TIMINGS = [
+        { delayMs: 0, activeStep: 0, progress: 18 },
+        { delayMs: 140, activeStep: 1, progress: 44 },
+        { delayMs: 320, activeStep: 2, progress: 70 },
+        { delayMs: 540, activeStep: 3, progress: 88 },
+        { delayMs: 1200, activeStep: 3, progress: 94 }
+      ];
+      const activeRuns = new Map();
+
+      function resolveConfig(formEl) {
+        if (!formEl) return null;
+        if (formEl.id === 'classic-editor-form') {
+          return {
+            indicatorId: 'classic-spinner',
+            contextId: 'classic-scan-context-label',
+            pctId: 'classic-scan-progress-pct',
+            elapsedId: 'classic-scan-elapsed-time',
+            barId: 'classic-scan-progressbar',
+            fillId: 'classic-scan-progress-fill'
+          };
+        }
+        if (formEl.id === 'editor-section') {
+          return {
+            indicatorId: 'scan-indicator',
+            contextId: 'scan-context-label',
+            pctId: 'scan-progress-pct',
+            elapsedId: 'scan-elapsed-time',
+            barId: 'scan-progressbar',
+            fillId: 'scan-progress-fill'
+          };
+        }
+        return null;
+      }
+
+      function clearTimers(indicatorId) {
+        const run = activeRuns.get(indicatorId);
+        if (!run) return;
+        run.timeouts.forEach(function(id) { window.clearTimeout(id); });
+        if (run.intervalId) window.clearInterval(run.intervalId);
+        activeRuns.delete(indicatorId);
+      }
+
+      function applyProgress(cfg, activeStep, pct) {
+        const panel = document.getElementById(cfg.indicatorId);
+        if (!panel) return;
+        const clamped = Math.max(0, Math.min(100, pct));
+        const fill = document.getElementById(cfg.fillId);
+        const bar = document.getElementById(cfg.barId);
+        const pctEl = document.getElementById(cfg.pctId);
+        if (fill) fill.style.setProperty('--scan-progress', String(clamped / 100));
+        if (bar) bar.setAttribute('aria-valuenow', String(clamped));
+        if (pctEl) pctEl.textContent = clamped + '%';
+
+        const rows = panel.querySelectorAll('[data-scan-step]');
+        rows.forEach(function(row) {
+          const idx = Number(row.getAttribute('data-scan-step'));
+          const statusEl = row.querySelector('.scan-step-status');
+          if (activeStep >= rows.length || idx < activeStep) {
+            row.setAttribute('data-step-state', 'done');
+            if (statusEl) statusEl.textContent = 'Done';
+          } else if (idx === activeStep) {
+            row.setAttribute('data-step-state', 'active');
+            if (statusEl) statusEl.textContent = 'Running';
+          } else {
+            row.setAttribute('data-step-state', 'pending');
+            if (statusEl) statusEl.textContent = 'Queued';
+          }
+        });
+      }
+
+      function describeScanContext(formEl) {
+        const fileEl = formEl.querySelector('#editor-file-path');
+        const langSelect = formEl.querySelector('#language-select');
+        const textarea = formEl.querySelector('textarea[name="code"]');
+        const fileName = fileEl && fileEl.value ? fileEl.value.trim() : '';
+        const langLabel =
+          langSelect && langSelect.selectedIndex >= 0
+            ? langSelect.options[langSelect.selectedIndex].text
+            : '';
+        const lineCount = textarea && textarea.value ? textarea.value.split('\n').length : 0;
+        const parts = [];
+        if (fileName) parts.push(fileName);
+        if (langLabel && langLabel !== 'Auto-detect') parts.push(langLabel);
+        if (lineCount > 0) parts.push(lineCount + ' lines');
+        return parts.length > 0
+          ? 'Scanning ' + parts.join(' · ')
+          : 'Running multi-language static & AI pipeline...';
+      }
+
+      function start(formEl) {
+        const cfg = resolveConfig(formEl);
+        if (!cfg) return;
+        clearTimers(cfg.indicatorId);
+
+        const contextEl = document.getElementById(cfg.contextId);
+        if (contextEl) {
+          contextEl.textContent = describeScanContext(formEl);
+        }
+
+        const elapsedEl = document.getElementById(cfg.elapsedId);
+        const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (elapsedEl) elapsedEl.textContent = '0.0s';
+
+        const timeouts = STEP_TIMINGS.map(function(stage) {
+          return window.setTimeout(function() {
+            applyProgress(cfg, stage.activeStep, stage.progress);
+          }, stage.delayMs);
+        });
+
+        const intervalId = window.setInterval(function() {
+          const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          const sec = Math.max(0, (now - startedAt) / 1000).toFixed(1);
+          if (elapsedEl) elapsedEl.textContent = sec + 's';
+        }, 100);
+
+        activeRuns.set(cfg.indicatorId, { cfg: cfg, timeouts: timeouts, intervalId: intervalId });
+        applyProgress(cfg, 0, 18);
+      }
+
+      function finish(formEl) {
+        const cfg = resolveConfig(formEl);
+        if (!cfg) return;
+        clearTimers(cfg.indicatorId);
+        applyProgress(cfg, 4, 100);
+      }
+
+      return { start: start, finish: finish, resolveConfig: resolveConfig };
+    })();
+    window.ScanProgressController = ScanProgressController;
+
+    document.body.addEventListener('htmx:beforeRequest', function(event) {
+      const elt = event.detail && event.detail.elt;
+      if (elt && (elt.id === 'editor-section' || elt.id === 'classic-editor-form')) {
+        ScanProgressController.start(elt);
+      }
+    });
+
+    document.body.addEventListener('htmx:afterRequest', function(event) {
+      const elt = event.detail && event.detail.elt;
+      if (elt && (elt.id === 'editor-section' || elt.id === 'classic-editor-form')) {
+        ScanProgressController.finish(elt);
+      }
+    });
+
+    document.body.addEventListener('htmx:responseError', function(event) {
+      const elt = event.detail && event.detail.elt;
+      if (elt && (elt.id === 'editor-section' || elt.id === 'classic-editor-form')) {
+        ScanProgressController.finish(elt);
+      }
+    });
+
+    document.body.addEventListener('htmx:sendError', function(event) {
+      const elt = event.detail && event.detail.elt;
+      if (elt && (elt.id === 'editor-section' || elt.id === 'classic-editor-form')) {
+        ScanProgressController.finish(elt);
+      }
+    });
+
     document.body.addEventListener('htmx:beforeSwap', function(event) {
       const target = event.detail && event.detail.target;
       if (target && (target.id === 'results-panel' || target.id === 'classic-results')) {
+        const formEl = target.id === 'classic-results'
+          ? document.getElementById('classic-editor-form')
+          : document.getElementById('editor-section');
+        if (formEl) ScanProgressController.finish(formEl);
         exitHeatmap3DFullscreen();
         if (window.RiskHeatmap3D && typeof window.RiskHeatmap3D.dispose === 'function') {
           window.RiskHeatmap3D.dispose();

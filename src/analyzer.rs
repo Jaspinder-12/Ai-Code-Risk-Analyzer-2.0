@@ -60,6 +60,220 @@ struct GeminiPart {
 }
 
 #[derive(Debug, Deserialize)]
+struct GoogleRpcErrorEnvelope {
+    error: Option<GoogleRpcErrorBody>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GoogleRpcErrorBody {
+    code: Option<u16>,
+    message: Option<String>,
+    status: Option<String>,
+    details: Option<Vec<GoogleRpcErrorDetail>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GoogleRpcErrorDetail {
+    reason: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct GeminiCallError {
+    pub http_status: Option<u16>,
+    pub rpc_status: String,
+    pub reason: Option<String>,
+    pub user_message: String,
+    pub audit_note: String,
+}
+
+impl std::fmt::Display for GeminiCallError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.user_message)
+    }
+}
+
+pub(crate) fn parse_gemini_api_error(
+    status: reqwest::StatusCode,
+    raw_body: &str,
+) -> GeminiCallError {
+    let http_code = status.as_u16();
+    let parsed = serde_json::from_str::<GoogleRpcErrorEnvelope>(raw_body)
+        .ok()
+        .and_then(|env| env.error);
+
+    let rpc_code = parsed.as_ref().and_then(|e| e.code).unwrap_or(http_code);
+    let rpc_status = parsed
+        .as_ref()
+        .and_then(|e| e.status.as_deref())
+        .unwrap_or(status.canonical_reason().unwrap_or("UPSTREAM_ERROR"))
+        .to_string();
+    let reason = parsed
+        .as_ref()
+        .and_then(|e| e.details.as_ref())
+        .and_then(|details| details.iter().find_map(|d| d.reason.clone()));
+    let _safe_detail = parsed
+        .as_ref()
+        .and_then(|e| e.message.as_deref())
+        .map(redact_secrets_in_text);
+
+    let is_invalid_key = reason.as_deref() == Some("API_KEY_INVALID")
+        || rpc_status == "PERMISSION_DENIED"
+        || rpc_code == 401
+        || rpc_code == 403;
+
+    if is_invalid_key {
+        return GeminiCallError {
+            http_status: Some(http_code),
+            rpc_status,
+            reason,
+            user_message: "Gemini API key is invalid or unauthorized. Please check or update GEMINI_API_KEY in Settings > Secrets.".to_string(),
+            audit_note: "Gemini API key was rejected (check GEMINI_API_KEY in Settings > Secrets); deterministic Rust AST & security findings are shown.".to_string(),
+        };
+    }
+
+    if http_code == 429 || rpc_status == "RESOURCE_EXHAUSTED" {
+        return GeminiCallError {
+            http_status: Some(http_code),
+            rpc_status,
+            reason,
+            user_message: "Gemini API quota exceeded (HTTP 429). Please check your plan or select a billing-enabled key in Settings > Secrets.".to_string(),
+            audit_note: "Gemini API quota exceeded (check Settings > Secrets); deterministic Rust AST & security findings are shown.".to_string(),
+        };
+    }
+
+    if http_code == 404 || rpc_status == "NOT_FOUND" {
+        return GeminiCallError {
+            http_status: Some(http_code),
+            rpc_status,
+            reason,
+            user_message: "Configured Gemini model was not found (HTTP 404). Please verify active model configuration.".to_string(),
+            audit_note: "Gemini model lookup failed (HTTP 404); deterministic Rust AST & security findings are shown.".to_string(),
+        };
+    }
+
+    GeminiCallError {
+        http_status: Some(http_code),
+        rpc_status,
+        reason,
+        user_message: format!("Gemini API request failed (HTTP {}).", http_code),
+        audit_note: "AI explanation temporarily unavailable; deterministic Rust AST & rule findings returned.".to_string(),
+    }
+}
+
+async fn post_gemini_generate_content(
+    client: &reqwest::Client,
+    api_key: &str,
+    request_body: &serde_json::Value,
+    timeout_secs: u64,
+    context_label: &str,
+) -> Result<GeminiResponse, GeminiCallError> {
+    let endpoint = format!(
+        "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
+        GEMINI_MODEL
+    );
+
+    let max_attempts = 2usize;
+    for attempt in 0..max_attempts {
+        let resp_res = tokio::time::timeout(
+            Duration::from_secs(timeout_secs),
+            client
+                .post(&endpoint)
+                .header("x-goog-api-key", api_key)
+                .header("User-Agent", "aistudio-build")
+                .json(request_body)
+                .send(),
+        )
+        .await;
+
+        let resp = match resp_res {
+            Ok(Ok(r)) => r,
+            Ok(Err(e)) => {
+                if attempt + 1 < max_attempts {
+                    tokio::time::sleep(Duration::from_millis(350)).await;
+                    continue;
+                }
+                tracing::warn!(context = context_label, error = %e, "Gemini HTTP request failed");
+                return Err(GeminiCallError {
+                    http_status: None,
+                    rpc_status: "TRANSPORT_ERROR".to_string(),
+                    reason: None,
+                    user_message: "Unable to reach the Gemini AI service.".to_string(),
+                    audit_note:
+                        "AI service unreachable; deterministic Rust AST & rule findings returned."
+                            .to_string(),
+                });
+            }
+            Err(_) => {
+                if attempt + 1 < max_attempts {
+                    tokio::time::sleep(Duration::from_millis(350)).await;
+                    continue;
+                }
+                return Err(GeminiCallError {
+                    http_status: None,
+                    rpc_status: "DEADLINE_EXCEEDED".to_string(),
+                    reason: None,
+                    user_message: format!("Gemini API call timed out after {}s.", timeout_secs),
+                    audit_note:
+                        "AI request timed out; deterministic Rust AST & rule findings returned."
+                            .to_string(),
+                });
+            }
+        };
+
+        let status = resp.status();
+        if status.is_success() {
+            return resp.json::<GeminiResponse>().await.map_err(|e| {
+                tracing::warn!(context = context_label, error = %e, "Failed to parse Gemini envelope");
+                GeminiCallError {
+                    http_status: Some(status.as_u16()),
+                    rpc_status: "INVALID_RESPONSE".to_string(),
+                    reason: None,
+                    user_message: "Received an invalid response from the Gemini API.".to_string(),
+                    audit_note: "AI response could not be parsed; deterministic Rust AST & rule findings returned.".to_string(),
+                }
+            });
+        }
+
+        let err_body = resp.text().await.unwrap_or_default();
+        let parsed_err = parse_gemini_api_error(status, &err_body);
+
+        let transient = status.as_u16() == 429 || status.is_server_error();
+        if transient && attempt + 1 < max_attempts {
+            tokio::time::sleep(Duration::from_millis(350)).await;
+            continue;
+        }
+
+        if parsed_err.reason.as_deref() == Some("API_KEY_INVALID") {
+            tracing::info!(
+                context = context_label,
+                http_status = parsed_err.http_status,
+                rpc_status = %parsed_err.rpc_status,
+                reason = "API_KEY_INVALID",
+                "Gemini API key rejected; using deterministic Rust analysis fallback"
+            );
+        } else {
+            tracing::warn!(
+                context = context_label,
+                http_status = parsed_err.http_status,
+                rpc_status = %parsed_err.rpc_status,
+                reason = ?parsed_err.reason,
+                "Gemini request rejected by upstream API"
+            );
+        }
+
+        return Err(parsed_err);
+    }
+
+    Err(GeminiCallError {
+        http_status: None,
+        rpc_status: "UNKNOWN".to_string(),
+        reason: None,
+        user_message: "Gemini API request failed.".to_string(),
+        audit_note: "AI explanation temporarily unavailable; deterministic Rust AST & rule findings returned.".to_string(),
+    })
+}
+
+#[derive(Debug, Deserialize)]
 struct ParsedAuditPayload {
     #[allow(dead_code)]
     risk_level: String,
@@ -157,13 +371,8 @@ async fn call_gemini_audit(
     code_redacted: &str,
     language_display: &str,
     static_vulns: &[BanditIssue],
-) -> Result<ParsedAuditPayload, String> {
+) -> Result<ParsedAuditPayload, GeminiCallError> {
     let prompt_content = build_audit_prompt(code_redacted, language_display, static_vulns);
-
-    let endpoint = format!(
-        "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
-        GEMINI_MODEL
-    );
 
     let request_body = json!({
         "systemInstruction": {
@@ -201,37 +410,8 @@ async fn call_gemini_audit(
         }
     });
 
-    let resp = tokio::time::timeout(
-        Duration::from_secs(10),
-        client
-            .post(&endpoint)
-            .header("x-goog-api-key", api_key)
-            .header("User-Agent", "aistudio-build")
-            .json(&request_body)
-            .send(),
-    )
-    .await
-    .map_err(|_| "Gemini API call timed out after 10s".to_string())?
-    .map_err(|e| {
-        tracing::warn!("Gemini HTTP request failed: {}", e);
-        "Gemini HTTP request failed".to_string()
-    })?;
-
-    if !resp.status().is_success() {
-        let status = resp.status();
-        let err_body = resp.text().await.unwrap_or_default();
-        tracing::warn!(
-            status = %status,
-            body = %redact_secrets_in_text(&err_body),
-            "Gemini audit request rejected by upstream API"
-        );
-        return Err(format!("Gemini API returned HTTP {}", status.as_u16()));
-    }
-
-    let api_resp: GeminiResponse = resp.json().await.map_err(|e| {
-        tracing::warn!("Failed to parse Gemini envelope: {}", e);
-        "Invalid response received from Gemini API".to_string()
-    })?;
+    let api_resp =
+        post_gemini_generate_content(client, api_key, &request_body, 10, "audit").await?;
 
     let raw_text = api_resp
         .candidates
@@ -240,7 +420,15 @@ async fn call_gemini_audit(
         .and_then(|c| c.parts)
         .and_then(|p| p.into_iter().next())
         .and_then(|p| p.text)
-        .ok_or_else(|| "Gemini response contained no text output".to_string())?;
+        .ok_or_else(|| GeminiCallError {
+            http_status: Some(200),
+            rpc_status: "EMPTY_CANDIDATES".to_string(),
+            reason: None,
+            user_message: "Gemini response contained no text output.".to_string(),
+            audit_note:
+                "AI response returned no text; deterministic Rust AST & rule findings returned."
+                    .to_string(),
+        })?;
 
     let mut clean_text = strip_outer_code_fence(&raw_text);
 
@@ -252,7 +440,13 @@ async fn call_gemini_audit(
 
     serde_json::from_str::<ParsedAuditPayload>(&clean_text).map_err(|e| {
         tracing::warn!("Failed to deserialize structured audit JSON: {}", e);
-        "Failed to parse structured Gemini audit output".to_string()
+        GeminiCallError {
+            http_status: Some(200),
+            rpc_status: "INVALID_JSON".to_string(),
+            reason: None,
+            user_message: "Failed to parse structured Gemini audit output.".to_string(),
+            audit_note: "AI output could not be structured; deterministic Rust AST & rule findings returned.".to_string(),
+        }
     })
 }
 
@@ -414,11 +608,7 @@ pub async fn analyze_code_with_context(
                 provider_label = "Gemini 4 Hydrogen + Rust AST Security Engine".to_string();
             }
             Err(err) => {
-                tracing::warn!(
-                    "Gemini analysis fallback active ({}); returning deterministic Rust AST/rule findings",
-                    err
-                );
-                note_text = Some("AI explanation fallback applied; full deterministic AST & rule findings returned.".to_string());
+                note_text = Some(err.audit_note);
             }
         }
     } else {
@@ -503,11 +693,6 @@ Produce a consolidated, non-conflicting unified diff / patch file (in standard u
 Ensure correct line numbers and valid syntax. \
 Return ONLY the raw unified diff patch or markdown code block with the patch. No other commentary.";
 
-    let endpoint = format!(
-        "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
-        GEMINI_MODEL
-    );
-
     let request_body = json!({
         "systemInstruction": {
             "parts": [{ "text": system_prompt }]
@@ -518,40 +703,10 @@ Return ONLY the raw unified diff patch or markdown code block with the patch. No
         }]
     });
 
-    let resp = tokio::time::timeout(
-        Duration::from_secs(15),
-        client
-            .post(&endpoint)
-            .header("x-goog-api-key", api_key)
-            .header("User-Agent", "aistudio-build")
-            .json(&request_body)
-            .send(),
-    )
-    .await
-    .map_err(|_| "AI batch remediation request timed out.".to_string())?
-    .map_err(|e| {
-        tracing::warn!("Gemini batch remediation HTTP failure: {}", e);
-        "Unable to reach the AI batch remediation service.".to_string()
-    })?;
-
-    if !resp.status().is_success() {
-        let status = resp.status();
-        let err_body = resp.text().await.unwrap_or_default();
-        tracing::warn!(
-            status = %status,
-            body = %redact_secrets_in_text(&err_body),
-            "Gemini batch remediation rejected by upstream API"
-        );
-        return Err(format!(
-            "AI batch remediation request failed (HTTP {}).",
-            status.as_u16()
-        ));
-    }
-
-    let api_resp: GeminiResponse = resp.json().await.map_err(|e| {
-        tracing::warn!("Failed to parse Gemini batch patch envelope: {}", e);
-        "Received an invalid response from the AI service.".to_string()
-    })?;
+    let api_resp =
+        post_gemini_generate_content(client, api_key, &request_body, 15, "batch_remediate")
+            .await
+            .map_err(|e| e.user_message)?;
 
     let raw_text = api_resp
         .candidates
@@ -568,4 +723,50 @@ Return ONLY the raw unified diff patch or markdown code block with the patch. No
     }
 
     Ok(clean_patch)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_google_rpc_api_key_invalid_error_cleanly() {
+        let body = r#"{
+  "error": {
+    "code": 400,
+    "message": "API key not valid. Please pass a valid API key.",
+    "status": "INVALID_ARGUMENT",
+    "details": [
+      {
+        "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+        "reason": "API_KEY_INVALID",
+        "domain": "googleapis.com"
+      }
+    ]
+  }
+}"#;
+        let parsed = parse_gemini_api_error(reqwest::StatusCode::BAD_REQUEST, body);
+        assert_eq!(parsed.http_status, Some(400));
+        assert_eq!(parsed.rpc_status, "INVALID_ARGUMENT");
+        assert_eq!(parsed.reason.as_deref(), Some("API_KEY_INVALID"));
+        assert!(parsed.user_message.contains("Settings > Secrets"));
+        assert!(parsed.audit_note.contains("Settings > Secrets"));
+        assert!(!parsed.user_message.contains("ErrorInfo"));
+        assert!(!parsed.audit_note.contains("ErrorInfo"));
+    }
+
+    #[test]
+    fn parses_google_rpc_quota_and_not_found_errors_cleanly() {
+        let quota_body =
+            r#"{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"Quota exceeded"}}"#;
+        let quota_err = parse_gemini_api_error(reqwest::StatusCode::TOO_MANY_REQUESTS, quota_body);
+        assert_eq!(quota_err.rpc_status, "RESOURCE_EXHAUSTED");
+        assert!(quota_err.user_message.contains("429"));
+        assert!(quota_err.user_message.contains("Settings > Secrets"));
+
+        let nf_body = r#"{"error":{"code":404,"status":"NOT_FOUND","message":"Model missing"}}"#;
+        let nf_err = parse_gemini_api_error(reqwest::StatusCode::NOT_FOUND, nf_body);
+        assert_eq!(nf_err.rpc_status, "NOT_FOUND");
+        assert!(nf_err.user_message.contains("404"));
+    }
 }

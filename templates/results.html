@@ -732,8 +732,9 @@
         >View All ({{ total_vuln_count }})</button>
       </div>
       {% else %}
+      <div class="flex flex-col gap-3" data-vuln-card-list>
       {% for vuln in filtered_vulns %}
-      <div class="p-3.5 rounded-xl border border-slate-800 hover:border-slate-700 bg-slate-950/50 transition">
+      <div class="vuln-card-enter p-3.5 rounded-xl border border-slate-800 hover:border-slate-700 bg-slate-950/50 transition">
         <div class="flex items-start justify-between gap-2 mb-2">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="text-[11px] font-semibold px-2 py-0.5 rounded border {{ vuln.severity_badge_class }}">{{ vuln.severity }}</span>
@@ -856,6 +857,7 @@
         </div>
       </div>
       {% endfor %}
+      </div>
       {% endif %}
     </div>
     {% else if active_tab == "json" %}

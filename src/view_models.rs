@@ -1792,9 +1792,35 @@ mod tests {
         assert_eq!(
             html.matches("https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0")
                 .count(),
-            5
+            7
         );
         assert!(html.contains(">GitHub Repo</a>"));
+    }
+
+    #[test]
+    fn header_zone2_renders_live_ci_badge_across_all_modes() {
+        for mode in ["modern", "classic"] {
+            let tpl = IndexTemplate {
+                mode: mode.to_string(),
+                presets: PRESET_SNIPPETS,
+                initial_language: "Python".to_string(),
+                initial_filename: "sample.py".to_string(),
+                initial_code: "print('ok')".to_string(),
+                initial_lines: vec!["print('ok')".to_string()],
+                initial_line_numbers: vec![1],
+                initial_results_html: String::new(),
+            };
+            let html = tpl.render().expect("index template renders");
+            assert!(html.contains("https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions/workflows/ci.yml"));
+            assert!(html.contains("https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions/workflows/ci.yml/badge.svg?branch=main"));
+            assert!(html.contains("referrerpolicy=\"no-referrer\""));
+            assert!(html.contains(">Rust CI</span>"));
+            if mode == "classic" {
+                assert!(html.contains("focus-visible:ring-orange-500"));
+            } else {
+                assert!(html.contains("focus-visible:ring-cyan-500"));
+            }
+        }
     }
 
     #[test]
@@ -2139,6 +2165,125 @@ mod tests {
             assert!(classic_html.contains("Patched (Safe Replacement)"));
             assert!(classic_html.contains("copyDiffSnippet(this)"));
             assert!(!classic_html.contains("<script>alert('xss')</script>"));
+        }
+    }
+
+    #[test]
+    fn vulnerability_cards_render_entrance_animation_across_modes_and_css() {
+        let make_vuln = |kind: &str, line: usize| Vulnerability {
+            vuln_type: kind.to_string(),
+            severity: "High".to_string(),
+            line_number: line,
+            description: "Test finding".to_string(),
+            fix_suggestion: "Fix finding".to_string(),
+            confidence_score: Some(0.92),
+            rule_id: None,
+            name: None,
+            category: None,
+            cwe_id: Some("CWE-89".to_string()),
+            cwe_url: None,
+            attack_mapping: None,
+            disposition: Some(FindingDisposition::Confirmed),
+            file_path: None,
+            column_number: None,
+            end_line: None,
+            evidence: None,
+            source_to_sink: None,
+            attack_scenario: None,
+            impact: None,
+            safe_code_example: None,
+            references: None,
+            limitations: None,
+        };
+
+        let sample = AnalysisResponse {
+            status: "success".to_string(),
+            risk_level: Some("High".to_string()),
+            vulnerabilities: Some(vec![
+                make_vuln("SQL Injection", 4),
+                make_vuln("Command Injection", 9),
+            ]),
+            confidence_score: Some(0.92),
+            provider: Some("Test Engine".to_string()),
+            static_findings_count: Some(2),
+            static_findings: None,
+            language: Some("Python".to_string()),
+            message: None,
+            note: None,
+            summary: None,
+            risk_explanation: None,
+            capabilities: None,
+            advisory_status: None,
+            registry_version: None,
+            suppressed_count: None,
+            parser_warnings: None,
+        };
+
+        let dark_tpl = build_results_template(
+            "audit_anim".to_string(),
+            &sample,
+            ResultsRenderParams {
+                code: "x = 1\n",
+                selected_severity: "ALL",
+                selected_cwe: "ALL",
+                min_confidence: 0,
+                search_query: "",
+                active_tab: "cards",
+                should_record_history: false,
+            },
+        );
+        let dark_html = dark_tpl.render().expect("dark template renders");
+        assert_eq!(dark_html.matches("data-vuln-card-list").count(), 1);
+        assert_eq!(dark_html.matches("vuln-card-enter").count(), 2);
+
+        let classic_tpl = ClassicResultsTemplate { r: dark_tpl };
+        let classic_html = classic_tpl.render().expect("classic template renders");
+        assert_eq!(classic_html.matches("data-vuln-card-list").count(), 1);
+        assert_eq!(classic_html.matches("vuln-card-enter").count(), 2);
+
+        for css in [
+            include_str!("../static/input.css"),
+            include_str!("../static/app.css"),
+        ] {
+            assert!(css.contains("@keyframes vulnCardEnter"));
+            assert!(css.contains(".vuln-card-enter"));
+            assert!(css.contains(":nth-child(n+9)"));
+            assert!(css.contains("prefers-reduced-motion: reduce"));
+        }
+    }
+
+    #[test]
+    fn scan_loading_indicator_renders_progress_bar_and_steps_across_modes_and_css() {
+        let index_html = include_str!("../templates/index.html");
+        let editor_fragment_html = include_str!("../templates/editor_fragment.html");
+
+        assert!(index_html.contains("id=\"scan-indicator\""));
+        assert!(index_html.contains("id=\"classic-spinner\""));
+        assert!(index_html.contains("hx-indicator=\"#scan-indicator\""));
+        assert!(index_html.contains("hx-indicator=\"#classic-spinner\""));
+        assert!(editor_fragment_html.contains("hx-indicator=\"#scan-indicator\""));
+
+        assert_eq!(index_html.matches("data-scan-progress-panel=").count(), 2);
+        assert_eq!(index_html.matches("role=\"progressbar\"").count(), 2);
+        assert_eq!(index_html.matches("scan-progress-shimmer").count(), 2);
+        for step_idx in ["0", "1", "2", "3"] {
+            let pattern = format!("data-scan-step=\"{}\"", step_idx);
+            assert_eq!(index_html.matches(&pattern).count(), 2);
+        }
+        assert!(index_html.contains("ScanProgressController"));
+        assert!(index_html.contains("htmx:beforeRequest"));
+        assert!(index_html.contains("htmx:afterRequest"));
+
+        for css in [
+            include_str!("../static/input.css"),
+            include_str!("../static/app.css"),
+        ] {
+            assert!(css.contains(".scan-progress-track"));
+            assert!(css.contains(".scan-progress-fill"));
+            assert!(css.contains("@keyframes scanProgressShimmer"));
+            assert!(css.contains("[data-step-state=\"active\"]"));
+            assert!(css.contains("[data-step-state=\"done\"]"));
+            assert!(css.contains(".scan-progress-shimmer"));
         }
     }
 }
