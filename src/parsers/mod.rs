@@ -308,6 +308,17 @@ pub fn resolve_target_language(
     "python"
 }
 
+fn truncate_utf8(s: &str, max_bytes: usize) -> String {
+    if s.len() <= max_bytes {
+        return s.to_string();
+    }
+    let mut end = max_bytes.saturating_sub(3);
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}...", &s[..end])
+}
+
 fn node_text<'a>(node: Node, src: &'a [u8]) -> &'a str {
     node.utf8_text(src).unwrap_or("")
 }
@@ -361,19 +372,21 @@ fn trace_expr_taint(
         });
     }
 
-    for ident in extract_identifiers(expr) {
-        let root = ident.split('.').next().unwrap_or(&ident);
-        if let Some(prev_trace) = tainted_vars.get(root) {
-            let mut steps = prev_trace.flow_steps.clone();
-            steps.push(format!(
-                "Propagates via variable '{}' into sink '{}'",
-                root, sink
-            ));
-            return Some(SourceToSinkTrace {
-                source_expression: prev_trace.source_expression.clone(),
-                sink_expression: sink.to_string(),
-                flow_steps: steps,
-            });
+    if !tainted_vars.is_empty() {
+        for ident in extract_identifiers(expr) {
+            let root = ident.split('.').next().unwrap_or(&ident);
+            if let Some(prev_trace) = tainted_vars.get(root) {
+                let mut steps = prev_trace.flow_steps.clone();
+                steps.push(format!(
+                    "Propagates via variable '{}' into sink '{}'",
+                    root, sink
+                ));
+                return Some(SourceToSinkTrace {
+                    source_expression: prev_trace.source_expression.clone(),
+                    sink_expression: sink.to_string(),
+                    flow_steps: steps,
+                });
+            }
         }
     }
     None
@@ -548,7 +561,7 @@ pub fn parse_source_program(code: &str, lang_slug: &str, file_path: Option<&str>
                 | "assignment_statement"
                 | "local_variable_declaration"
         );
-        if is_assign {
+        if is_assign && node.byte_range().len() <= 8192 {
             let assign_text = node_text(node, src);
             let split_delim = if assign_text.contains(":=") {
                 ":="
@@ -593,12 +606,7 @@ pub fn parse_source_program(code: &str, lang_slug: &str, file_path: Option<&str>
             program.unsafe_blocks.push((
                 line,
                 end_line,
-                node_text(node, src)
-                    .lines()
-                    .next()
-                    .unwrap_or("")
-                    .trim()
-                    .to_string(),
+                truncate_utf8(node_text(node, src).lines().next().unwrap_or("").trim(), 256),
             ));
         }
 
@@ -613,22 +621,24 @@ pub fn parse_source_program(code: &str, lang_slug: &str, file_path: Option<&str>
                 | "macro_invocation"
         );
         if is_call {
-            let raw_full = node_text(node, src).to_string();
             let (callee_raw, args_node_opt) = match kind {
                 "call" => (
                     node.child_by_field_name("function")
+                        .filter(|n| n.byte_range().len() <= 512)
                         .map(|n| node_text(n, src).trim().to_string())
                         .unwrap_or_default(),
                     node.child_by_field_name("arguments"),
                 ),
                 "call_expression" => (
                     node.child_by_field_name("function")
+                        .filter(|n| n.byte_range().len() <= 512)
                         .map(|n| node_text(n, src).trim().to_string())
                         .unwrap_or_default(),
                     node.child_by_field_name("arguments"),
                 ),
                 "new_expression" => (
                     node.child_by_field_name("constructor")
+                        .filter(|n| n.byte_range().len() <= 512)
                         .map(|n| format!("new {}", node_text(n, src).trim()))
                         .unwrap_or_default(),
                     node.child_by_field_name("arguments"),
@@ -636,9 +646,11 @@ pub fn parse_source_program(code: &str, lang_slug: &str, file_path: Option<&str>
                 "method_invocation" => {
                     let obj = node
                         .child_by_field_name("object")
+                        .filter(|n| n.byte_range().len() <= 256)
                         .map(|n| node_text(n, src).trim().to_string());
                     let name = node
                         .child_by_field_name("name")
+                        .filter(|n| n.byte_range().len() <= 256)
                         .map(|n| node_text(n, src).trim().to_string())
                         .unwrap_or_default();
                     let full_callee = match obj {
@@ -649,12 +661,14 @@ pub fn parse_source_program(code: &str, lang_slug: &str, file_path: Option<&str>
                 }
                 "object_creation_expression" => (
                     node.child_by_field_name("type")
+                        .filter(|n| n.byte_range().len() <= 512)
                         .map(|n| format!("new {}", node_text(n, src).trim()))
                         .unwrap_or_default(),
                     node.child_by_field_name("arguments"),
                 ),
                 "macro_invocation" => (
                     node.child_by_field_name("macro")
+                        .filter(|n| n.byte_range().len() <= 512)
                         .map(|n| format!("{}!", node_text(n, src).trim()))
                         .unwrap_or_default(),
                     node.child_by_field_name("token_tree"),
@@ -681,12 +695,14 @@ pub fn parse_source_program(code: &str, lang_slug: &str, file_path: Option<&str>
                 callee_raw.clone()
             };
 
-            let args_text = args_node_opt
-                .map(|n| node_text(n, src).to_string())
-                .unwrap_or_else(|| raw_full.clone());
-            let args = args_node_opt
-                .map(|n| collect_arg_texts(n, src))
-                .unwrap_or_default();
+            let raw_full = truncate_utf8(node_text(node, src), 512);
+            let (args_text, args) = match args_node_opt {
+                Some(n) if n.byte_range().len() <= 8192 => {
+                    (node_text(n, src).to_string(), collect_arg_texts(n, src))
+                }
+                Some(n) => (truncate_utf8(node_text(n, src), 2048), Vec::new()),
+                None => (raw_full.clone(), Vec::new()),
+            };
 
             let mut tainted_args = Vec::new();
             for arg in &args {

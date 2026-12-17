@@ -60,28 +60,6 @@
         onclick="openUploadModal()"
         class="{% if mode == "classic" %}text-slate-600 hover:text-slate-900{% else %}text-slate-400 hover:text-slate-200{% endif %} transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >Upload Guide</button>
-
-      <a
-        href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions/workflows/ci.yml"
-        target="_blank"
-        rel="noopener noreferrer"
-        title="View Rust CI Quality Gate &amp; Build Verification runs on GitHub Actions"
-        aria-label="Rust CI workflow status on GitHub Actions"
-        class="inline-flex items-center shrink-0 whitespace-nowrap rounded transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 {% if mode == "classic" %}focus-visible:ring-orange-500{% else %}focus-visible:ring-cyan-500{% endif %}"
-      >
-        <img
-          src="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions/workflows/ci.yml/badge.svg?branch=main"
-          alt="Rust CI Quality Gate &amp; Build Verification"
-          height="20"
-          referrerpolicy="no-referrer"
-          class="h-5 w-auto rounded block"
-          onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';"
-        />
-        <span
-          style="display:none"
-          class="items-center px-2 py-1 rounded border text-[11px] font-semibold leading-none whitespace-nowrap {% if mode == "classic" %}bg-white text-slate-700 border-slate-300{% else %}bg-slate-900 text-slate-300 border-slate-700{% endif %}"
-        >Rust CI</span>
-      </a>
     </nav>
 
     <!-- Zone 3: Account Sync, Primary Action & Mobile Hamburger Trigger -->
@@ -557,6 +535,24 @@
           </div>
         </div>
 
+        <div
+          id="editor-size-warning-banner"
+          role="alert"
+          aria-live="polite"
+          class="hidden px-4 py-2.5 rounded-lg border text-xs flex items-center justify-between gap-3"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/>
+            </svg>
+            <div class="min-w-0">
+              <span id="editor-size-warning-title" class="font-semibold"></span>
+              <span id="editor-size-warning-detail" class="ml-1.5"></span>
+            </div>
+          </div>
+          <span id="editor-size-warning-meter" class="font-mono text-[11px] font-semibold shrink-0 tabular-nums"></span>
+        </div>
+
         <textarea
           id="code-textarea"
           name="code"
@@ -569,7 +565,7 @@
 
         <div class="flex items-center justify-between gap-4 flex-wrap">
           <div class="flex items-center gap-3 flex-wrap">
-            <button type="submit" class="px-5 py-2 frost-cta-orange rounded-lg text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0">
+            <button type="submit" class="px-5 py-2 frost-cta-orange rounded-lg text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-opacity">
               Analyze Code
             </button>
           </div>
@@ -773,6 +769,25 @@
               class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 border border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
             >Clear</button>
           </div>
+        </div>
+
+        <!-- Dynamic Size Pre-Check Warning Banner -->
+        <div
+          id="editor-size-warning-banner"
+          role="alert"
+          aria-live="polite"
+          class="hidden px-4 py-2.5 border-b text-xs flex items-center justify-between gap-3"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/>
+            </svg>
+            <div class="min-w-0">
+              <span id="editor-size-warning-title" class="font-semibold"></span>
+              <span id="editor-size-warning-detail" class="ml-1.5"></span>
+            </div>
+          </div>
+          <span id="editor-size-warning-meter" class="font-mono text-[11px] font-semibold shrink-0 tabular-nums"></span>
         </div>
 
         <!-- Editor Body with Synchronized Line Numbers -->
@@ -1005,6 +1020,83 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
 
   <script>
     const IS_CLASSIC_MODE = {% if mode == "classic" %}true{% else %}false{% endif %};
+    const MAX_INPUT_BYTES = 50 * 1024 * 1024; // 50 MB backend MAX_INPUT_BYTES threshold
+    const WARN_INPUT_BYTES = Math.floor(MAX_INPUT_BYTES * 0.8); // 40 MB approaching threshold
+    const MAX_RENDERED_GUTTER_LINES = 20000;
+    const utf8Encoder = typeof TextEncoder === 'function' ? new TextEncoder() : null;
+
+    function measureUtf8Bytes(text) {
+      if (!text) return 0;
+      if (utf8Encoder) return utf8Encoder.encode(text).length;
+      if (typeof Blob === 'function') return new Blob([text]).size;
+      return text.length;
+    }
+
+    function formatByteSize(bytes) {
+      if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+      if (bytes >= 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return bytes + ' B';
+    }
+
+    function updateEditorSizePrecheck(overrideBytes, sourceLabel) {
+      const textarea = document.getElementById('code-textarea');
+      const banner = document.getElementById('editor-size-warning-banner');
+      const titleEl = document.getElementById('editor-size-warning-title');
+      const detailEl = document.getElementById('editor-size-warning-detail');
+      const meterEl = document.getElementById('editor-size-warning-meter');
+      const submitBtn = document.querySelector('#editor-section button[type="submit"], #classic-editor-form button[type="submit"]');
+
+      const editorBytes = textarea ? measureUtf8Bytes(textarea.value) : 0;
+      const effectiveBytes = typeof overrideBytes === 'number' ? overrideBytes : editorBytes;
+      const editorExceeds = editorBytes > MAX_INPUT_BYTES;
+
+      if (submitBtn) {
+        submitBtn.disabled = editorExceeds;
+        submitBtn.classList.toggle('opacity-50', editorExceeds);
+        submitBtn.classList.toggle('cursor-not-allowed', editorExceeds);
+        submitBtn.classList.toggle('cursor-pointer', !editorExceeds);
+      }
+
+      if (!banner || !titleEl || !detailEl || !meterEl) return;
+
+      const warnClasses = IS_CLASSIC_MODE
+        ? ['bg-amber-50', 'border-amber-300', 'text-amber-900']
+        : ['bg-amber-950/50', 'border-amber-500/40', 'text-amber-200'];
+      const errorClasses = IS_CLASSIC_MODE
+        ? ['bg-rose-50', 'border-rose-300', 'text-rose-900']
+        : ['bg-rose-950/60', 'border-rose-500/50', 'text-rose-200'];
+
+      banner.classList.remove(
+        'bg-amber-50', 'border-amber-300', 'text-amber-900',
+        'bg-amber-950/50', 'border-amber-500/40', 'text-amber-200',
+        'bg-rose-50', 'border-rose-300', 'text-rose-900',
+        'bg-rose-950/60', 'border-rose-500/50', 'text-rose-200'
+      );
+
+      if (effectiveBytes > MAX_INPUT_BYTES) {
+        banner.classList.remove('hidden');
+        banner.classList.add.apply(banner.classList, errorClasses);
+        titleEl.textContent = '50 MB Limit Exceeded:';
+        if (typeof overrideBytes === 'number' && sourceLabel) {
+          detailEl.textContent = '"' + sourceLabel + '" (' + formatByteSize(effectiveBytes) + ' / ' + effectiveBytes.toLocaleString() + ' bytes) exceeds the 50 MB MAX_INPUT_BYTES backend threshold and was blocked before AST parsing.';
+        } else {
+          detailEl.textContent = 'Input size (' + formatByteSize(effectiveBytes) + ' / ' + effectiveBytes.toLocaleString() + ' bytes) exceeds the 50 MB MAX_INPUT_BYTES backend threshold. Trim or split the file before triggering AST parsing.';
+        }
+        meterEl.textContent = formatByteSize(effectiveBytes) + ' / 50.00 MB';
+      } else if (effectiveBytes >= WARN_INPUT_BYTES) {
+        const pct = Math.min(100, Math.round((effectiveBytes / MAX_INPUT_BYTES) * 100));
+        banner.classList.remove('hidden');
+        banner.classList.add.apply(banner.classList, warnClasses);
+        titleEl.textContent = 'Approaching 50 MB Limit:';
+        detailEl.textContent = 'Input size (' + formatByteSize(effectiveBytes) + ') is at ' + pct + '% of the 50 MB MAX_INPUT_BYTES backend threshold. Large files may take longer to parse.';
+        meterEl.textContent = formatByteSize(effectiveBytes) + ' / 50.00 MB';
+      } else {
+        banner.classList.add('hidden');
+        titleEl.textContent = '';
+        detailEl.textContent = '';
+        meterEl.textContent = '';
+      }
+    }
 
     function syncEditorLineNumbers(highlightLine) {
       const textarea = document.getElementById('code-textarea');
@@ -1012,13 +1104,24 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       const stats = document.getElementById('editor-stats');
       if (!textarea) return;
       const lines = textarea.value.split('\n');
-      if (stats) stats.textContent = '(' + lines.length + ' lines, ' + textarea.value.length + ' chars)';
+      const byteSize = measureUtf8Bytes(textarea.value);
+      if (stats) {
+        const sizeLabel = byteSize >= 1024 * 1024
+          ? formatByteSize(byteSize)
+          : textarea.value.length + ' chars';
+        stats.textContent = '(' + lines.length + ' lines, ' + sizeLabel + ')';
+      }
+      updateEditorSizePrecheck(byteSize);
       if (!gutter) return;
+      const renderedCount = Math.min(lines.length, MAX_RENDERED_GUTTER_LINES);
       let html = '';
       const activeLineClass = IS_CLASSIC_MODE ? 'leading-6 text-orange-400 font-bold' : 'leading-6 text-cyan-400 font-bold';
-      for (let i = 1; i <= lines.length; i++) {
+      for (let i = 1; i <= renderedCount; i++) {
         const cls = highlightLine === i ? activeLineClass : 'leading-6 text-slate-600';
         html += '<div class="' + cls + '" data-line="' + i + '">' + i + '</div>';
+      }
+      if (lines.length > MAX_RENDERED_GUTTER_LINES) {
+        html += '<div class="leading-6 text-slate-600">…</div>';
       }
       gutter.innerHTML = html;
     }
@@ -1136,6 +1239,11 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
     function loadUploadedSourceFile(input) {
       const file = input.files && input.files[0];
       if (!file) return;
+      if (file.size > MAX_INPUT_BYTES) {
+        updateEditorSizePrecheck(file.size, file.name);
+        input.value = '';
+        return;
+      }
       const lowerName = file.name.toLowerCase();
       const parts = lowerName.split('.');
       const ext = parts.length > 1 ? parts[parts.length - 1] : '';
@@ -1158,6 +1266,7 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
           textarea.value = e.target.result;
           syncEditorLineNumbers();
         }
+        input.value = '';
       };
       reader.readAsText(file);
     }
@@ -2173,6 +2282,12 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
     document.body.addEventListener('htmx:beforeRequest', function(event) {
       const elt = event.detail && event.detail.elt;
       if (elt && (elt.id === 'editor-section' || elt.id === 'classic-editor-form')) {
+        const textarea = elt.querySelector('textarea[name="code"]');
+        if (textarea && measureUtf8Bytes(textarea.value) > MAX_INPUT_BYTES) {
+          event.preventDefault();
+          updateEditorSizePrecheck();
+          return;
+        }
         ScanProgressController.start(elt);
       }
     });
@@ -2232,6 +2347,7 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
       } else if (target.id === 'editor-section') {
         activeHistoryEntryId = null;
         updateHistoryBadge();
+        syncEditorLineNumbers();
       }
     });
 
@@ -2560,6 +2676,9 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --fill</pre>
         const isDark = htmlEl.classList.contains('dark');
         if (iconEl) iconEl.textContent = isDark ? '🌙' : '☀️';
         if (textEl) textEl.textContent = isDark ? 'Dark Mode' : 'Light Mode';
+      }
+      if (typeof syncEditorLineNumbers === 'function') {
+        syncEditorLineNumbers();
       }
     });
 

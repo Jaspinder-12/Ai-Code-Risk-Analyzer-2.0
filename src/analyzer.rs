@@ -13,7 +13,8 @@ use crate::secrets::redact_secrets_in_text;
 use crate::static_scanner::{language_display_name, run_full_static_pipeline_async};
 
 const GEMINI_MODEL: &str = "gemini-4-hydrogen";
-const MAX_INPUT_BYTES: usize = 2 * 1024 * 1024; // 2 MB per file safety limit
+const MAX_INPUT_BYTES: usize = 50 * 1024 * 1024; // 50 MB per file safety limit
+const MAX_AI_AUDIT_BYTES: usize = 256 * 1024; // 256 KB prioritized excerpt cap for Gemini AI
 const MAX_NOVEL_AI_FINDINGS: usize = 50;
 
 const SYSTEM_PROMPT: &str = r#"You are a Principal Application Security Auditor analyzing source code, dependency manifests, and CI/CD configurations across Python, JavaScript, TypeScript, Rust, Go, Java, PHP, C/C++, C#, Ruby, Bash, and IaC.
@@ -340,6 +341,78 @@ pub(crate) fn wrap_untrusted_code_with_nonce(label: &str, code: &str) -> String 
     )
 }
 
+fn floor_char_boundary(s: &str, max_bytes: usize) -> usize {
+    if s.len() <= max_bytes {
+        return s.len();
+    }
+    let mut idx = max_bytes;
+    while idx > 0 && !s.is_char_boundary(idx) {
+        idx -= 1;
+    }
+    idx
+}
+
+pub(crate) fn build_bounded_ai_code_context(
+    code: &str,
+    line_hints: &[usize],
+    max_bytes: usize,
+) -> (String, bool) {
+    if code.len() <= max_bytes {
+        return (code.to_string(), false);
+    }
+
+    let mut target_lines = std::collections::BTreeSet::new();
+    for ln in 1..=80usize {
+        target_lines.insert(ln);
+    }
+    for &hint in line_hints.iter().take(120) {
+        if hint > 0 {
+            let start = hint.saturating_sub(2).max(1);
+            let end = hint.saturating_add(2);
+            for ln in start..=end {
+                target_lines.insert(ln);
+            }
+        }
+    }
+
+    let mut out = String::with_capacity(max_bytes.min(code.len()));
+    out.push_str(&format!(
+        "// [Large input ({} bytes): prioritized excerpt preserving line numbers around deterministic findings]\n",
+        code.len()
+    ));
+
+    let mut last_included = 0usize;
+    let max_line_bytes = 400usize;
+    for (idx, line) in code.lines().enumerate() {
+        let line_no = idx + 1;
+        if !target_lines.contains(&line_no) {
+            continue;
+        }
+        if last_included > 0 && line_no > last_included + 1 {
+            let gap_marker = "// ... [omitted intermediate lines] ...\n";
+            if out.len() + gap_marker.len() >= max_bytes {
+                break;
+            }
+            out.push_str(gap_marker);
+        }
+
+        let clipped = if line.len() > max_line_bytes {
+            let end = floor_char_boundary(line, max_line_bytes.saturating_sub(3));
+            format!("{}...", &line[..end])
+        } else {
+            line.to_string()
+        };
+        let entry = format!("L{}: {}\n", line_no, clipped);
+        if out.len() + entry.len() > max_bytes {
+            break;
+        }
+        out.push_str(&entry);
+        last_included = line_no;
+    }
+
+    (out, true)
+}
+
 pub(crate) fn build_audit_prompt(
     code_redacted: &str,
     language_display: &str,
@@ -347,6 +420,7 @@ pub(crate) fn build_audit_prompt(
 ) -> String {
     let static_summary: Vec<serde_json::Value> = static_vulns
         .iter()
+        .take(120)
         .map(|issue| {
             json!({
                 "rule": issue.test_name,
@@ -411,7 +485,7 @@ async fn call_gemini_audit(
     });
 
     let api_resp =
-        post_gemini_generate_content(client, api_key, &request_body, 10, "audit").await?;
+        post_gemini_generate_content(client, api_key, &request_body, 20, "audit").await?;
 
     let raw_text = api_resp
         .candidates
@@ -528,7 +602,14 @@ pub async fn analyze_code_with_context(
     let mut note_text: Option<String> = None;
 
     if let Some(ref key) = api_key {
-        let redacted_input = redact_secrets_in_text(code_string);
+        let line_hints: Vec<usize> = static_findings
+            .iter()
+            .map(|f| f.line_number)
+            .filter(|&l| l > 0)
+            .collect();
+        let (bounded_input, ai_excerpt_used) =
+            build_bounded_ai_code_context(code_string, &line_hints, MAX_AI_AUDIT_BYTES);
+        let redacted_input = redact_secrets_in_text(&bounded_input);
         match call_gemini_audit(
             client,
             key,
@@ -539,6 +620,12 @@ pub async fn analyze_code_with_context(
         .await
         {
             Ok(parsed) => {
+                if ai_excerpt_used {
+                    note_text = Some(format!(
+                        "Large input ({:.2} MB): deterministic Rust AST & security engine scanned the full file; Gemini AI reviewed a prioritized context excerpt.",
+                        code_string.len() as f64 / (1024.0 * 1024.0)
+                    ));
+                }
                 // Merge Gemini explanations onto matching deterministic findings, or append bounded & normalized AI insights safely
                 let mut novel_count = 0usize;
                 for gv in parsed.vulnerabilities {
@@ -650,7 +737,13 @@ pub(crate) fn build_batch_patch_prompt(
     language_display: &str,
     vulns: &[Vulnerability],
 ) -> String {
-    let redacted_code = redact_secrets_in_text(code);
+    let line_hints: Vec<usize> = vulns
+        .iter()
+        .map(|v| v.line_number)
+        .filter(|&l| l > 0)
+        .collect();
+    let (bounded_code, _) = build_bounded_ai_code_context(code, &line_hints, MAX_AI_AUDIT_BYTES);
+    let redacted_code = redact_secrets_in_text(&bounded_code);
     let vulns_summary: Vec<serde_json::Value> = vulns
         .iter()
         .take(100)
@@ -681,7 +774,7 @@ pub async fn generate_batch_patch(
     vulns: &[Vulnerability],
 ) -> Result<String, String> {
     if code.len() > MAX_INPUT_BYTES {
-        return Err("Source code exceeds the maximum 2 MB batch remediation limit.".to_string());
+        return Err("Source code exceeds the maximum 50 MB batch remediation limit.".to_string());
     }
 
     let prompt_content = build_batch_patch_prompt(code, language_display, vulns);
@@ -704,7 +797,7 @@ Return ONLY the raw unified diff patch or markdown code block with the patch. No
     });
 
     let api_resp =
-        post_gemini_generate_content(client, api_key, &request_body, 15, "batch_remediate")
+        post_gemini_generate_content(client, api_key, &request_body, 25, "batch_remediate")
             .await
             .map_err(|e| e.user_message)?;
 
@@ -768,5 +861,51 @@ mod tests {
         let nf_err = parse_gemini_api_error(reqwest::StatusCode::NOT_FOUND, nf_body);
         assert_eq!(nf_err.rpc_status, "NOT_FOUND");
         assert!(nf_err.user_message.contains("404"));
+    }
+
+    #[test]
+    fn bounded_ai_context_preserves_finding_lines_for_large_inputs() {
+        let mut lines = Vec::with_capacity(4000);
+        for i in 1..=4000 {
+            if i == 2500 {
+                lines.push("function runUnsafe(req) { return eval(req.query.cmd); }".to_string());
+            } else {
+                lines.push(format!("var item_{} = {};", i, "x".repeat(120)));
+            }
+        }
+        let huge = lines.join("\n");
+        assert!(huge.len() > MAX_AI_AUDIT_BYTES);
+
+        let (excerpt, truncated) = build_bounded_ai_code_context(&huge, &[2500], 16 * 1024);
+        assert!(truncated);
+        assert!(excerpt.len() <= 16 * 1024);
+        assert!(excerpt.contains("L2500: function runUnsafe(req)"));
+    }
+
+    #[tokio::test]
+    async fn accepts_multi_megabyte_js_above_legacy_two_mb_limit_and_rejects_above_fifty_mb() {
+        let client = reqwest::Client::new();
+        // Match a ~5.9 MB (~3,354-line) minified JS bundle shape above the old 2 MB limit
+        let chunk = "var FS={lookupNode:function(p){return p;}};";
+        let line = format!("{}\n", chunk.repeat(40));
+        let mut big_js = String::with_capacity(6 * 1024 * 1024);
+        while big_js.len() < 5_900_000 {
+            big_js.push_str(&line);
+        }
+        big_js.push_str("eval(req.query.payload);\n");
+
+        let res = analyze_code_with_context(&client, &big_js, Some("javascript"), None).await;
+        assert_eq!(res.status, "success");
+        assert!(res.vulnerabilities.unwrap_or_default().iter().any(|v| {
+            v.vuln_type == "unsafe_code_execution" || v.rule_id.as_deref() == Some("ACR-CODE-001")
+        }));
+
+        let over_limit = "a".repeat(MAX_INPUT_BYTES + 1);
+        let err_res = analyze_code_with_context(&client, &over_limit, Some("javascript"), None).await;
+        assert_eq!(err_res.status, "analysis_error");
+        assert!(err_res
+            .message
+            .unwrap_or_default()
+            .contains("exceeds maximum limit"));
     }
 }

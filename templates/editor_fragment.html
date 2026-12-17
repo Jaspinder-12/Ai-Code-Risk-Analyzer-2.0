@@ -66,6 +66,25 @@
     </div>
   </div>
 
+  <!-- Dynamic Size Pre-Check Warning Banner -->
+  <div
+    id="editor-size-warning-banner"
+    role="alert"
+    aria-live="polite"
+    class="hidden px-4 py-2.5 border-b text-xs flex items-center justify-between gap-3"
+  >
+    <div class="flex items-center gap-2.5 min-w-0">
+      <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/>
+      </svg>
+      <div class="min-w-0">
+        <span id="editor-size-warning-title" class="font-semibold"></span>
+        <span id="editor-size-warning-detail" class="ml-1.5"></span>
+      </div>
+    </div>
+    <span id="editor-size-warning-meter" class="font-mono text-[11px] font-semibold shrink-0 tabular-nums"></span>
+  </div>
+
   <div class="relative flex-1 min-h-[400px] bg-slate-950 font-mono text-sm flex overflow-hidden">
     <div id="line-numbers-gutter" class="select-none py-3 px-3 bg-slate-900/40 text-slate-600 text-right text-xs font-mono border-r border-slate-800/60 min-w-[44px] tabular-nums">
       {% for line_num in line_numbers %}

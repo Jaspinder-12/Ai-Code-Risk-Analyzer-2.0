@@ -152,7 +152,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/htmx/filter", get(htmx_filter_handler))
         .route("/api/export/:format", get(export_handler))
         .route("/api/batch-remediate", post(api_batch_remediate_handler))
-        .layer(DefaultBodyLimit::max(10 * 1024 * 1024))
+        .layer(DefaultBodyLimit::max(150 * 1024 * 1024))
         .layer(middleware::from_fn(security_headers_middleware))
         .layer(TraceLayer::new_for_http())
         .with_state(state)

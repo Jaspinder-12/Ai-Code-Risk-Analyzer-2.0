@@ -41,8 +41,8 @@ const SOLAR_SHIELD_ICON_PNG: &[u8] =
 
 pub const MAX_CACHED_AUDITS: usize = 60;
 const MAX_BUNDLE_FILES: usize = 30;
-const MAX_RESTORE_CODE_BYTES: usize = 2 * 1024 * 1024;
-const MAX_RESTORE_JSON_BYTES: usize = 2 * 1024 * 1024;
+const MAX_RESTORE_CODE_BYTES: usize = 50 * 1024 * 1024;
+const MAX_RESTORE_JSON_BYTES: usize = 50 * 1024 * 1024;
 
 #[derive(Clone)]
 pub struct AppState {

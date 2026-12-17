@@ -1792,13 +1792,13 @@ mod tests {
         assert_eq!(
             html.matches("https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0")
                 .count(),
-            7
+            5
         );
         assert!(html.contains(">GitHub Repo</a>"));
     }
 
     #[test]
-    fn header_zone2_renders_live_ci_badge_across_all_modes() {
+    fn header_zone2_omits_live_ci_badge_across_all_modes() {
         for mode in ["modern", "classic"] {
             let tpl = IndexTemplate {
                 mode: mode.to_string(),
@@ -1811,15 +1811,9 @@ mod tests {
                 initial_results_html: String::new(),
             };
             let html = tpl.render().expect("index template renders");
-            assert!(html.contains("https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions/workflows/ci.yml"));
-            assert!(html.contains("https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions/workflows/ci.yml/badge.svg?branch=main"));
-            assert!(html.contains("referrerpolicy=\"no-referrer\""));
-            assert!(html.contains(">Rust CI</span>"));
-            if mode == "classic" {
-                assert!(html.contains("focus-visible:ring-orange-500"));
-            } else {
-                assert!(html.contains("focus-visible:ring-cyan-500"));
-            }
+            assert!(!html.contains("actions/workflows/ci.yml"));
+            assert!(!html.contains("badge.svg"));
+            assert!(!html.contains(">Rust CI</span>"));
         }
     }
 
@@ -1854,6 +1848,28 @@ mod tests {
         };
         let frag_html = frag.render().expect("editor fragment renders");
         assert!(!frag_html.contains("onkeydown="));
+        assert!(frag_html.contains("id=\"editor-size-warning-banner\""));
+    }
+
+    #[test]
+    fn editor_size_precheck_banner_renders_across_modes_and_fragment() {
+        for mode in ["modern", "classic"] {
+            let tpl = IndexTemplate {
+                mode: mode.to_string(),
+                presets: PRESET_SNIPPETS,
+                initial_language: "python".to_string(),
+                initial_filename: "sample.py".to_string(),
+                initial_code: "print('ok')".to_string(),
+                initial_lines: vec!["print('ok')".to_string()],
+                initial_line_numbers: vec![1],
+                initial_results_html: String::new(),
+            };
+            let html = tpl.render().expect("index template renders");
+            assert!(html.contains("id=\"editor-size-warning-banner\""));
+            assert!(html.contains("const MAX_INPUT_BYTES = 50 * 1024 * 1024;"));
+            assert!(html.contains("function updateEditorSizePrecheck"));
+            assert!(html.contains("measureUtf8Bytes(textarea.value) > MAX_INPUT_BYTES"));
+        }
     }
 
     #[test]

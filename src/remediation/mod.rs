@@ -4,6 +4,28 @@ use crate::models::{FindingDisposition, Vulnerability};
 use crate::rules::lookup_rule_by_legacy_test_name;
 use crate::secrets::redact_secrets_in_text;
 
+const MAX_EVIDENCE_BYTES: usize = 512;
+const MAX_RAW_LINE_REDACT_BYTES: usize = 4096;
+
+fn floor_char_boundary(s: &str, max_bytes: usize) -> usize {
+    if s.len() <= max_bytes {
+        return s.len();
+    }
+    let mut idx = max_bytes;
+    while idx > 0 && !s.is_char_boundary(idx) {
+        idx -= 1;
+    }
+    idx
+}
+
+fn truncate_evidence_utf8(s: &str, max_bytes: usize) -> String {
+    if s.len() <= max_bytes {
+        return s.to_string();
+    }
+    let end = floor_char_boundary(s, max_bytes.saturating_sub(3));
+    format!("{}...", &s[..end])
+}
+
 /// Enriches any finding (static or AI-explained) with authoritative CWE, rule metadata,
 /// safe code examples, contextual ATT&CK links, and mandatory secret redaction.
 pub fn enrich_vulnerability(v: &mut Vulnerability, code: &str, file_path: Option<&str>) {
@@ -12,10 +34,15 @@ pub fn enrich_vulnerability(v: &mut Vulnerability, code: &str, file_path: Option
 
     if v.evidence.is_none() && v.line_number > 0 {
         if let Some(raw_line) = code.lines().nth(v.line_number - 1) {
-            v.evidence = Some(redact_secrets_in_text(raw_line.trim()));
+            let trimmed = raw_line.trim();
+            let bounded = &trimmed[..floor_char_boundary(trimmed, MAX_RAW_LINE_REDACT_BYTES)];
+            let redacted = redact_secrets_in_text(bounded);
+            v.evidence = Some(truncate_evidence_utf8(&redacted, MAX_EVIDENCE_BYTES));
         }
     } else if let Some(ref ev) = v.evidence {
-        v.evidence = Some(redact_secrets_in_text(ev));
+        let bounded = &ev[..floor_char_boundary(ev, MAX_RAW_LINE_REDACT_BYTES)];
+        let redacted = redact_secrets_in_text(bounded);
+        v.evidence = Some(truncate_evidence_utf8(&redacted, MAX_EVIDENCE_BYTES));
     }
 
     if v.file_path.is_none() {
