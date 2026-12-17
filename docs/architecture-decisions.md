@@ -1,6 +1,6 @@
 # Architecture Decision Records (ADRs)
 
-This document records the architectural decisions, trade-offs, and design assumptions made during the engineering of the **AI Code Risk Analyzer (AICodeRisk)** full-stack Rust architecture.
+This document records the architectural decisions, trade-offs, and design assumptions made during the engineering of the **AI Code Risk Analyzer** full-stack Rust architecture.
 
 ---
 

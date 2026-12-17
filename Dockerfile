@@ -35,6 +35,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/* \
   && useradd --create-home --shell /bin/bash appuser
 
+LABEL org.opencontainers.image.title="AI Code Risk Analyzer" \
+      org.opencontainers.image.description="An AI-powered security analysis platform that detects vulnerabilities, identifies security risks, and provides actionable recommendations for improving code security."
+
+ENV AICODERISK_APP_NAME="AI Code Risk Analyzer"
+ENV AICODERISK_PROJECT_SLUG=ai-code-risk-analyzer
+ENV AICODERISK_SERVICE_NAME=ai-code-risk-analyzer-api
+ENV AICODERISK_DATABASE_NAME=ai_code_risk_analyzer
+ENV AICODERISK_GEMINI_MODEL=gemini-4-hydrogen
+ENV AICODERISK_APP_URL=http://localhost:3000
+ENV AICODERISK_LOG=ai_code_risk_analyzer=info,tower_http=info
+ENV AICODERISK_PORT=3000
 ENV RUST_LOG=ai_code_risk_analyzer=info,tower_http=info
 ENV PORT=3000
 

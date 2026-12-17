@@ -1,4 +1,4 @@
-# Firestore Security Rules Specification (AICodeRisk V2)
+# Firestore Security Rules Specification (AI Code Risk Analyzer)
 
 ## Data Invariants
 1. Default-deny catch-all at root (`match /{document=**} { allow read, write: if false; }`).

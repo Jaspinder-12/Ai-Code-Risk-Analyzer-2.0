@@ -21,6 +21,10 @@ import {
   onSnapshot,
   serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+import {
+  getAnalytics,
+  isSupported as isAnalyticsSupported,
+} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js';
 
 export const OperationType = Object.freeze({
   CREATE: 'create',
@@ -34,11 +38,14 @@ export const OperationType = Object.freeze({
 let app = null;
 let auth = null;
 let db = null;
+let analytics = null;
 let firebaseConfig = null;
 let currentUser = null;
 let profileEnsuredUid = null;
 let unsubscribeScans = null;
 let cloudScans = [];
+let firestoreAvailable = true;
+let firestoreNoticeShown = false;
 
 function randomIdSuffix(length = 6) {
   const buf = new Uint32Array(2);
@@ -69,18 +76,25 @@ function handleFirestoreError(error, operationType, path) {
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
 
-  if (errMsg.includes('Quota exceeded') && firebaseConfig) {
+  const errCode = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+  if (errMsg.includes('Quota exceeded') || errCode === 'resource-exhausted') {
     const upgradeUrl =
-      'https://console.firebase.google.com/project/' +
-      encodeURIComponent(firebaseConfig.projectId) +
-      '/firestore/databases/' +
-      encodeURIComponent(firebaseConfig.firestoreDatabaseId || '(default)') +
-      '/data?openUpgradeDialog=true';
+      firebaseConfig && firebaseConfig.projectId
+        ? 'https://console.firebase.google.com/project/' +
+          encodeURIComponent(firebaseConfig.projectId) +
+          '/firestore/databases/' +
+          encodeURIComponent(firebaseConfig.firestoreDatabaseId || '(default)') +
+          '/data?openUpgradeDialog=true'
+        : '';
     showFirebaseNotice(
-      'Firestore free-tier daily quota exceeded (resets tomorrow). ',
+      'Cloud sync quota reached for today. Local scan history remains active. ',
       upgradeUrl,
-      'View Quota & Upgrade'
+      upgradeUrl ? 'View Quota & Upgrade' : ''
     );
+  } else if (errCode === 'permission-denied' || errMsg.includes('Missing or insufficient permissions')) {
+    showFirebaseNotice('Cloud sync permission denied. Check Firestore security rules or sign in again.');
+  } else if (errCode === 'unavailable' || errMsg.includes('the client is offline')) {
+    showFirebaseNotice('Cloud sync temporarily unavailable offline. Scans are still saved locally.');
   }
   throw new Error(JSON.stringify(errInfo));
 }
@@ -149,19 +163,37 @@ function buildResultMap(result) {
   return map;
 }
 
+function notifyFirestoreSetupNeeded() {
+  if (firestoreNoticeShown) return;
+  firestoreNoticeShown = true;
+  const projectId = firebaseConfig && firebaseConfig.projectId ? String(firebaseConfig.projectId) : '';
+  const consoleUrl = projectId
+    ? 'https://console.firebase.google.com/project/' + encodeURIComponent(projectId) + '/firestore'
+    : '';
+  showFirebaseNotice(
+    'Cloud Firestore is not enabled yet for project "' +
+      (projectId || 'configured Firebase project') +
+      '". Create the (default) Firestore database to enable cloud sync — local analysis and history remain active. ',
+    consoleUrl,
+    consoleUrl ? 'Open Firestore Console' : ''
+  );
+}
+
 async function testConnection() {
   if (!db) return;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
+    firestoreAvailable = true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('the client is offline') || msg.includes('Failed to get document')) {
+      firestoreAvailable = false;
     }
   }
 }
 
 async function ensureUserProfile(user) {
-  if (!db || !user || !user.uid) return;
+  if (!db || !firestoreAvailable || !user || !user.uid) return;
   const uid = user.uid;
   if (profileEnsuredUid === uid) return;
 
@@ -224,7 +256,7 @@ function attachScansListener(user) {
     unsubscribeScans();
     unsubscribeScans = null;
   }
-  if (!db || !user || !user.uid) {
+  if (!db || !firestoreAvailable || !user || !user.uid) {
     cloudScans = [];
     notifyCloudState();
     return;
@@ -256,7 +288,7 @@ function attachScansListener(user) {
             riskLevel: data.riskLevel || 'Unknown',
             vulnCount: typeof data.vulnCount === 'number' ? data.vulnCount : 0,
             confidencePct: typeof data.confidencePct === 'number' ? data.confidencePct : 0,
-            provider: data.provider || 'Rust Security Engine',
+            provider: data.provider || 'AI Code Risk Analyzer Engine',
             codePreview: data.codePreview || 'Scan snippet',
             lineCount: typeof data.lineCount === 'number' ? data.lineCount : 1,
             code: data.code || '',
@@ -311,8 +343,20 @@ export async function initFirebaseClient() {
     }
     firebaseConfig = parsed;
     app = initializeApp(firebaseConfig);
-    db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    db =
+      firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
+        ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
+        : getFirestore(app);
     auth = getAuth(app);
+    if (firebaseConfig.measurementId) {
+      isAnalyticsSupported()
+        .then((supported) => {
+          if (supported) {
+            analytics = getAnalytics(app);
+          }
+        })
+        .catch(() => {});
+    }
 
     await testConnection();
 
@@ -338,16 +382,36 @@ export async function initFirebaseClient() {
 }
 
 window.firebaseSignInWithGoogle = async function firebaseSignInWithGoogle() {
-  if (!auth) return;
+  if (!auth) {
+    showFirebaseNotice('Cloud authentication is not configured for this environment. Local analysis and history remain fully available.');
+    return;
+  }
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
     await signInWithPopup(auth, provider);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (!msg.includes('popup-closed-by-user')) {
-      showFirebaseNotice('Google Sign-In failed: ' + msg);
+    if (!firestoreAvailable) {
+      notifyFirestoreSetupNeeded();
     }
+  } catch (err) {
+    const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
+    const msg = err instanceof Error ? err.message : String(err);
+    if (code === 'auth/popup-closed-by-user' || msg.includes('popup-closed-by-user')) {
+      return;
+    }
+    if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
+      showFirebaseNotice('Sign-in blocked: add "' + window.location.hostname + '" to Firebase Authentication Authorized Domains.');
+      return;
+    }
+    if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
+      showFirebaseNotice('Google Sign-In popup was blocked by your browser. Please allow popups for this site and retry.');
+      return;
+    }
+    if (code === 'auth/network-request-failed' || msg.includes('network-request-failed')) {
+      showFirebaseNotice('Network error while contacting Google Sign-In. Check your connection and try again.');
+      return;
+    }
+    showFirebaseNotice('Google Sign-In failed: ' + msg);
   }
 };
 
@@ -362,6 +426,10 @@ window.firebaseSignOutUser = async function firebaseSignOutUser() {
 
 window.saveScanToFirestore = async function saveScanToFirestore(code, result, meta) {
   if (!db || !currentUser || !currentUser.uid || !code || !result) return false;
+  if (!firestoreAvailable) {
+    notifyFirestoreSetupNeeded();
+    return false;
+  }
   try {
     await ensureUserProfile(currentUser);
     const uid = currentUser.uid;
@@ -386,7 +454,7 @@ window.saveScanToFirestore = async function saveScanToFirestore(code, result, me
       riskLevel,
       vulnCount: Math.max(0, Math.min(10000, vulns.length)),
       confidencePct: confPct,
-      provider: clampString(result.provider || 'Rust Security Engine', 120, 'Rust Security Engine'),
+      provider: clampString(result.provider || 'AI Code Risk Analyzer Engine', 120, 'AI Code Risk Analyzer Engine'),
       codePreview,
       lineCount,
       code: trimmedCode,
@@ -423,5 +491,9 @@ window.getCloudScanById = function getCloudScanById(scanId) {
 window.getFirebaseCurrentUser = function getFirebaseCurrentUser() {
   return currentUser;
 };
+
+export function getFirebaseAnalytics() {
+  return analytics;
+}
 
 initFirebaseClient();

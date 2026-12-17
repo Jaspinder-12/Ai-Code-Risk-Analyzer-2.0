@@ -45,7 +45,8 @@
     mountAll: () => mountAll,
     recordSession: () => recordSession
   });
-  var TREND_STORAGE_KEY = "aicoderisk_risk_trend_v1";
+  var TREND_STORAGE_KEY = "ai_code_risk_analyzer_risk_trend_v1";
+  var LEGACY_TREND_STORAGE_KEY = "aicoderisk_risk_trend_v1";
   var MAX_TREND_ITEMS = 16;
   var activeWindowLimit = 16;
   var lastMountOptions = {};
@@ -112,21 +113,39 @@
       low
     };
   }
+  function sanitizeTrendEntries(parsed) {
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item) => Boolean(item && typeof item === "object" && typeof item.id === "string")).slice(0, MAX_TREND_ITEMS);
+  }
   function readLocalTrendSessions() {
     try {
       const raw = window.localStorage.getItem(TREND_STORAGE_KEY);
-      if (!raw)
-        return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.slice(0, MAX_TREND_ITEMS) : [];
+      if (raw) {
+        return sanitizeTrendEntries(JSON.parse(raw));
+      }
+      const legacyRaw = window.localStorage.getItem(LEGACY_TREND_STORAGE_KEY);
+      if (legacyRaw) {
+        const migrated = sanitizeTrendEntries(JSON.parse(legacyRaw));
+        if (migrated.length > 0) {
+          writeLocalTrendSessions(migrated);
+        }
+        return migrated;
+      }
+      return [];
     } catch {
       return [];
     }
   }
   function writeLocalTrendSessions(items) {
-    try {
-      window.localStorage.setItem(TREND_STORAGE_KEY, JSON.stringify(items.slice(0, MAX_TREND_ITEMS)));
-    } catch {}
+    let bounded = items.slice(0, MAX_TREND_ITEMS);
+    while (bounded.length > 0) {
+      try {
+        window.localStorage.setItem(TREND_STORAGE_KEY, JSON.stringify(bounded));
+        return;
+      } catch {
+        bounded = bounded.slice(0, bounded.length - 1);
+      }
+    }
   }
   function buildCodePreview(code) {
     const lines = String(code || "").split(`
@@ -178,6 +197,7 @@
   function clearLocalTrend() {
     try {
       window.localStorage.removeItem(TREND_STORAGE_KEY);
+      window.localStorage.removeItem(LEGACY_TREND_STORAGE_KEY);
     } catch {}
   }
   function getMergedSessions(options) {

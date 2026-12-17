@@ -82,6 +82,9 @@ const INCLUDE_FILES: &[&str] = &[
     "static/logo.png",
     "static/favicon-32.png",
     "static/apple-touch-icon.png",
+    "static/pwa-192x192.png",
+    "static/pwa-512x512.png",
+    "static/pwa-maskable-512x512.png",
     "favicon.ico",
     "public/favicon.ico",
     "static/app.css",
@@ -95,12 +98,12 @@ const INCLUDE_FILES: &[&str] = &[
 #[cfg(test)]
 const HOW_TO_UPLOAD_MD: &str = r#"# AI Code Risk Analyzer (Full-Stack Rust) - Clean Fork & Upload Guide
 
-This archive contains only clean, secret-free source code, templates, docs, and CI checks for **AI Code Risk Analyzer (AICodeRisk)**. Compiled binaries (`bin/`), `.env`, and `firebase-applet-config.json` are excluded by `.gitignore` and never packaged in this ZIP.
+This archive contains only clean, secret-free source code, templates, docs, and CI checks for **AI Code Risk Analyzer**. Compiled binaries (`bin/`), `.env`, and `firebase-applet-config.json` are excluded by `.gitignore` and never packaged in this ZIP.
 
 ## Quick Start (Local Rust)
 ```bash
 cp .env.example .env
-# Add your GEMINI_API_KEY in .env (and optional FIREBASE_* vars, or copy firebase-applet-config.example.json -> firebase-applet-config.json)
+# Add your AICODERISK_GEMINI_API_KEY (or GEMINI_API_KEY) in .env (and optional AICODERISK_FIREBASE_* / FIREBASE_* vars, or copy firebase-applet-config.example.json -> firebase-applet-config.json)
 cargo run --release
 ```
 Open http://localhost:3000 in your browser.
@@ -124,7 +127,7 @@ gh pr create --repo Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --head <YOUR_GITHUB_U
 
 ## Scrubbing an Existing Fork or Upstream History
 If an earlier commit exposed an API key or compiled binary:
-1. Inspect the key in Google Cloud Console (`dependable-circle-9cxst`), restrict or rotate/revoke it, and update only untracked runtime config.
+1. Inspect the key in your Google Cloud Console project, restrict or rotate/revoke it, and update only untracked runtime config.
 2. Run a fresh-clone `git filter-repo` dry-run and rewrite removing `firebase-applet-config.json` and `bin/ai_code_risk_analyzer`, verify `--all --full-history`, force-push all branches/tags, and re-clone before closing the GitHub Secret Scanning alert.
 "#;
 

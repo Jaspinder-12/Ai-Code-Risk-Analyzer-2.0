@@ -1,6 +1,6 @@
 # Developer Onboarding & Engineering Guide (Rust)
 
-This guide describes how to set up, develop, test, and contribute to the **AI Code Risk Analyzer (AICodeRisk)** full-stack Rust codebase.
+This guide describes how to set up, develop, test, and contribute to the **AI Code Risk Analyzer** full-stack Rust codebase.
 
 ---
 
@@ -18,8 +18,9 @@ This guide describes how to set up, develop, test, and contribute to the **AI Co
 gh repo fork Jaspinder-12/Ai-Code-Risk-Analyzer-2.0 --clone
 cd Ai-Code-Risk-Analyzer-2.0
 cp .env.example .env
-# Set GEMINI_API_KEY="your-actual-api-key" in .env
-# Optional AI Code Risk Analyzer cloud sync (project: ai-code-risk-analyzer): set FIREBASE_* in .env or copy firebase-applet-config.example.json -> firebase-applet-config.json
+# Set AICODERISK_GEMINI_API_KEY="your-actual-api-key" (or legacy GEMINI_API_KEY) in .env
+# Optional AI Code Risk Analyzer cloud sync: set AICODERISK_FIREBASE_* (or legacy FIREBASE_*) in .env
+# or copy firebase-applet-config.example.json -> firebase-applet-config.json
 cargo test
 cargo run --release
 ```
@@ -47,5 +48,5 @@ Open `http://localhost:3000` in your browser.
 
 - **Handlers & Templates (`src/main.rs`, `templates/`)**: Validate HTTP/HTMX parameters, manage bounded in-memory audit history (`RwLock<VecDeque<CachedAudit>>`), and render Askama templates.
 - **Static Engine (`src/static_scanner.rs`)**: Pure Rust deterministic regex scanner implementing Python Bandit rules (`B102`–`B608`).
-- **AI Engine (`src/analyzer.rs`)**: Invokes `gemini-4-hydrogen` over HTTPS (`reqwest` with `rustls-tls`) using server-side `GEMINI_API_KEY` and 10s timeout fallback.
+- **AI Engine (`src/analyzer.rs`)**: Invokes `AICODERISK_GEMINI_MODEL` (default `gemini-4-hydrogen`) over HTTPS (`reqwest` with `rustls-tls`) using server-side `AICODERISK_GEMINI_API_KEY` (with `GEMINI_API_KEY` / `GOOGLE_API_KEY` fallback) and 20s timeout fallback.
 - **Exporters (`src/exporter.rs`, `src/bundle.rs`)**: Pure Rust HTML escaping, `<mark>` keyword highlighting, CSV/JSON/Executive-HTML/Audit-ZIP generation, and offline source ZIP creation.

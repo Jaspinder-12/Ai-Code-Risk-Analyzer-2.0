@@ -2,7 +2,7 @@
 name = "ai_code_risk_analyzer"
 version = "0.2.0"
 edition = "2021"
-description = "Full-stack Rust AI-powered security risk analyzer for Python code using Axum, Askama/HTMX, Bandit AST rules, and Gemini API."
+description = "An AI-powered security analysis platform that detects vulnerabilities, identifies security risks, and provides actionable recommendations for improving code security."
 license = "MIT"
 
 [dependencies]

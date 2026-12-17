@@ -1,20 +1,52 @@
 # ==============================================================================
-# Docker Compose for AI Code Risk Analyzer (Full-Stack Rust)
+# Docker Compose for AI Code Risk Analyzer (ai-code-risk-analyzer-api)
 # ==============================================================================
 services:
-  aicoderisk:
+  ai-code-risk-analyzer-api:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: aicoderisk-rust-app
+    container_name: ai-code-risk-analyzer-api
     restart: unless-stopped
     ports:
-      - "${PORT:-3000}:3000"
+      - "${AICODERISK_PORT:-${PORT:-3000}}:3000"
     environment:
+      - AICODERISK_APP_NAME=${AICODERISK_APP_NAME:-AI Code Risk Analyzer}
+      - AICODERISK_PROJECT_SLUG=${AICODERISK_PROJECT_SLUG:-ai-code-risk-analyzer}
+      - AICODERISK_SERVICE_NAME=${AICODERISK_SERVICE_NAME:-ai-code-risk-analyzer-api}
+      - AICODERISK_DATABASE_NAME=${AICODERISK_DATABASE_NAME:-ai_code_risk_analyzer}
+      - AICODERISK_APP_DESCRIPTION=${AICODERISK_APP_DESCRIPTION:-An AI-powered security analysis platform that detects vulnerabilities, identifies security risks, and provides actionable recommendations for improving code security.}
+      - AICODERISK_PORT=3000
       - PORT=3000
+      - AICODERISK_LOG=${AICODERISK_LOG:-${RUST_LOG:-ai_code_risk_analyzer=info,tower_http=info}}
       - RUST_LOG=${RUST_LOG:-ai_code_risk_analyzer=info,tower_http=info}
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - AICODERISK_APP_URL=${AICODERISK_APP_URL:-${APP_URL:-http://localhost:3000}}
       - APP_URL=${APP_URL:-http://localhost:3000}
+      - AICODERISK_GEMINI_MODEL=${AICODERISK_GEMINI_MODEL:-${GEMINI_MODEL:-gemini-4-hydrogen}}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-4-hydrogen}
+      - AICODERISK_GEMINI_API_KEY=${AICODERISK_GEMINI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
+      - AICODERISK_FIREBASE_PROJECT_ID=${AICODERISK_FIREBASE_PROJECT_ID:-${FIREBASE_PROJECT_ID:-}}
+      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-}
+      - AICODERISK_FIREBASE_API_KEY=${AICODERISK_FIREBASE_API_KEY:-${FIREBASE_API_KEY:-}}
+      - FIREBASE_API_KEY=${FIREBASE_API_KEY:-}
+      - AICODERISK_FIREBASE_APP_ID=${AICODERISK_FIREBASE_APP_ID:-${FIREBASE_APP_ID:-}}
+      - FIREBASE_APP_ID=${FIREBASE_APP_ID:-}
+      - AICODERISK_FIREBASE_AUTH_DOMAIN=${AICODERISK_FIREBASE_AUTH_DOMAIN:-${FIREBASE_AUTH_DOMAIN:-}}
+      - FIREBASE_AUTH_DOMAIN=${FIREBASE_AUTH_DOMAIN:-}
+      - AICODERISK_FIREBASE_FIRESTORE_DATABASE_ID=${AICODERISK_FIREBASE_FIRESTORE_DATABASE_ID:-${FIREBASE_FIRESTORE_DATABASE_ID:-}}
+      - FIREBASE_FIRESTORE_DATABASE_ID=${FIREBASE_FIRESTORE_DATABASE_ID:-}
+      - AICODERISK_FIREBASE_STORAGE_BUCKET=${AICODERISK_FIREBASE_STORAGE_BUCKET:-${FIREBASE_STORAGE_BUCKET:-}}
+      - FIREBASE_STORAGE_BUCKET=${FIREBASE_STORAGE_BUCKET:-}
+      - AICODERISK_FIREBASE_MESSAGING_SENDER_ID=${AICODERISK_FIREBASE_MESSAGING_SENDER_ID:-${FIREBASE_MESSAGING_SENDER_ID:-}}
+      - FIREBASE_MESSAGING_SENDER_ID=${FIREBASE_MESSAGING_SENDER_ID:-}
+      - AICODERISK_FIREBASE_OAUTH_CLIENT_ID=${AICODERISK_FIREBASE_OAUTH_CLIENT_ID:-${FIREBASE_OAUTH_CLIENT_ID:-}}
+      - FIREBASE_OAUTH_CLIENT_ID=${FIREBASE_OAUTH_CLIENT_ID:-}
+      - AICODERISK_FIREBASE_MEASUREMENT_ID=${AICODERISK_FIREBASE_MEASUREMENT_ID:-${FIREBASE_MEASUREMENT_ID:-}}
+      - FIREBASE_MEASUREMENT_ID=${FIREBASE_MEASUREMENT_ID:-}
+      - AICODERISK_FIREBASE_RECAPTCHA_SITE_KEY=${AICODERISK_FIREBASE_RECAPTCHA_SITE_KEY:-${FIREBASE_RECAPTCHA_SITE_KEY:-}}
+      - FIREBASE_RECAPTCHA_SITE_KEY=${FIREBASE_RECAPTCHA_SITE_KEY:-}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
       interval: 30s

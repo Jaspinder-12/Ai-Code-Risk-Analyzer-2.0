@@ -1639,3 +1639,4 @@
 .scan-step-row[data-step-state="done"] .scan-step-status{color:#34d399;}
 .scan-progress-light .scan-step-row[data-step-state="done"] .scan-step-status{color:#047857;}
 @media (prefers-reduced-motion: reduce){.scan-progress-fill,.scan-step-row{transition:none;}.scan-progress-shimmer,.scan-step-row[data-step-state="active"] .scan-step-spinner{animation:none;}.scan-progress-shimmer{display:none;}}
+@media (max-width: 640px){.brand-wordmark{font-size:0.9375rem;}}

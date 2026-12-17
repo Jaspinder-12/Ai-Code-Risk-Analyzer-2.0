@@ -13,7 +13,7 @@ if [ -d /opt/rust/rustup ]; then
   export CARGO_HOME=/opt/rust/cargo
 fi
 
-echo "=== AICodeRisk Axum Server Diagnostics ==="
+echo "=== AI Code Risk Analyzer (ai-code-risk-analyzer-api) Server Diagnostics ==="
 echo "Workspace: $ROOT_DIR"
 
 echo ""
@@ -54,22 +54,30 @@ read_env_or_dotenv() {
   printf '%s' "$val"
 }
 
-check_var() {
-  local key="$1"
-  local required_note="$2"
+check_var_pair() {
+  local primary="$1"
+  local fallback="$2"
+  local required_note="$3"
+  local used_key="$primary"
   local raw
-  raw="$(read_env_or_dotenv "$key")"
+  raw="$(read_env_or_dotenv "$primary")"
+  if [ -z "$raw" ] && [ -n "$fallback" ]; then
+    raw="$(read_env_or_dotenv "$fallback")"
+    if [ -n "$raw" ]; then
+      used_key="$fallback (legacy fallback)"
+    fi
+  fi
   local trimmed
   trimmed="$(printf '%s' "$raw" | sed -E 's/^[[:space:]"\x27]+//; s/[[:space:]"\x27]+$//')"
 
   if [ -z "$trimmed" ]; then
-    printf "  %-32s MISSING (%s)\n" "$key" "$required_note"
+    printf "  %-34s MISSING (%s)\n" "$primary / $fallback" "$required_note"
     return 1
   fi
 
   case "$trimmed" in
     YOUR_*|MY_GEMINI_API_KEY|MY_FIREBASE_API_KEY|remixed-project-id|PLACEHOLDER)
-      printf "  %-32s PLACEHOLDER (%s)\n" "$key" "$required_note"
+      printf "  %-34s PLACEHOLDER (%s)\n" "$used_key" "$required_note"
       return 1
       ;;
   esac
@@ -78,32 +86,48 @@ check_var() {
   if [ "$raw" != "$trimmed" ]; then
     quote_warn=" [contains stray quotes/whitespace; sanitized at runtime]"
   fi
-  printf "  %-32s SET (len=%d)%s\n" "$key" "${#trimmed}" "$quote_warn"
+  printf "  %-34s SET (len=%d)%s\n" "$used_key" "${#trimmed}" "$quote_warn"
   return 0
 }
 
 echo ""
 echo "[3/5] Runtime Environment Variables (Secret Values Redacted)"
-RAW_PORT="$(read_env_or_dotenv "PORT")"
+RAW_PORT="$(read_env_or_dotenv "AICODERISK_PORT")"
+PORT_SOURCE="AICODERISK_PORT"
+if [ -z "$RAW_PORT" ]; then
+  RAW_PORT="$(read_env_or_dotenv "PORT")"
+  PORT_SOURCE="PORT (legacy fallback)"
+fi
 EFFECTIVE_PORT="${RAW_PORT:-3000}"
 if [[ "$EFFECTIVE_PORT" =~ ^[0-9]+$ ]] && [ "$EFFECTIVE_PORT" -ge 1 ] && [ "$EFFECTIVE_PORT" -le 65535 ]; then
   if [ -n "$RAW_PORT" ]; then
-    echo "  PORT                             SET ($EFFECTIVE_PORT via env/.env)"
+    echo "  PORT                               SET ($EFFECTIVE_PORT via $PORT_SOURCE)"
   else
-    echo "  PORT                             UNSET (defaults to 3000)"
+    echo "  PORT                               UNSET (defaults to 3000)"
   fi
 else
-  echo "  PORT                             INVALID ('$EFFECTIVE_PORT', fallback 3000)"
+  echo "  PORT                               INVALID ('$EFFECTIVE_PORT', fallback 3000)"
   EFFECTIVE_PORT=3000
 fi
 
-check_var "GEMINI_API_KEY" "optional; enables Gemini AI pass" || true
-check_var "FIREBASE_PROJECT_ID" "required for Firebase config" || true
-check_var "FIREBASE_API_KEY" "required for Firebase config" || true
-check_var "FIREBASE_APP_ID" "optional Firebase web field" || true
-check_var "FIREBASE_FIRESTORE_DATABASE_ID" "optional Firestore DB ID" || true
-check_var "FIREBASE_MESSAGING_SENDER_ID" "requested runtime Firebase field" || true
-check_var "FIREBASE_OAUTH_CLIENT_ID" "requested runtime Firebase field" || true
+echo "  APP_NAME                           $(v=$(read_env_or_dotenv AICODERISK_APP_NAME); echo "${v:-AI Code Risk Analyzer (default)}")"
+echo "  PROJECT_SLUG                       $(v=$(read_env_or_dotenv AICODERISK_PROJECT_SLUG); echo "${v:-ai-code-risk-analyzer (default)}")"
+echo "  SERVICE_NAME                       $(v=$(read_env_or_dotenv AICODERISK_SERVICE_NAME); echo "${v:-ai-code-risk-analyzer-api (default)}")"
+echo "  DATABASE_NAME                      $(v=$(read_env_or_dotenv AICODERISK_DATABASE_NAME); echo "${v:-ai_code_risk_analyzer (default)}")"
+echo "  GEMINI_MODEL                       $(v=$(read_env_or_dotenv AICODERISK_GEMINI_MODEL); echo "${v:-gemini-4-hydrogen (default)}")"
+check_var_pair "AICODERISK_APP_URL" "APP_URL" "optional canonical origin URL" || true
+check_var_pair "AICODERISK_LOG" "RUST_LOG" "optional tracing log filter" || true
+check_var_pair "AICODERISK_GEMINI_API_KEY" "GEMINI_API_KEY" "optional; enables Gemini AI pass" || true
+check_var_pair "AICODERISK_FIREBASE_PROJECT_ID" "FIREBASE_PROJECT_ID" "required for Firebase config" || true
+check_var_pair "AICODERISK_FIREBASE_API_KEY" "FIREBASE_API_KEY" "required for Firebase config" || true
+check_var_pair "AICODERISK_FIREBASE_APP_ID" "FIREBASE_APP_ID" "optional Firebase web field" || true
+check_var_pair "AICODERISK_FIREBASE_AUTH_DOMAIN" "FIREBASE_AUTH_DOMAIN" "optional Firebase auth domain" || true
+check_var_pair "AICODERISK_FIREBASE_FIRESTORE_DATABASE_ID" "FIREBASE_FIRESTORE_DATABASE_ID" "optional Firestore DB ID" || true
+check_var_pair "AICODERISK_FIREBASE_STORAGE_BUCKET" "FIREBASE_STORAGE_BUCKET" "optional Firebase storage bucket" || true
+check_var_pair "AICODERISK_FIREBASE_MESSAGING_SENDER_ID" "FIREBASE_MESSAGING_SENDER_ID" "optional Firebase field" || true
+check_var_pair "AICODERISK_FIREBASE_OAUTH_CLIENT_ID" "FIREBASE_OAUTH_CLIENT_ID" "optional Firebase field" || true
+check_var_pair "AICODERISK_FIREBASE_MEASUREMENT_ID" "FIREBASE_MEASUREMENT_ID" "optional Firebase analytics ID" || true
+check_var_pair "AICODERISK_FIREBASE_RECAPTCHA_SITE_KEY" "FIREBASE_RECAPTCHA_SITE_KEY" "optional App Check reCAPTCHA key" || true
 
 if [ -f "firebase-applet-config.json" ]; then
   echo "  firebase-applet-config.json      present (disk fallback)"
@@ -152,6 +176,11 @@ fi
 
 if health_json="$(curl -fsS "http://127.0.0.1:${probe_port}/api/health" 2>/dev/null)"; then
   echo "  /api/health (port $probe_port): 200 OK -> $health_json"
+  if curl -fsS "http://127.0.0.1:${probe_port}/manifest.webmanifest" >/dev/null 2>&1; then
+    echo "  /manifest.webmanifest:           200 OK"
+  else
+    echo "  /manifest.webmanifest:           UNREACHABLE"
+  fi
   if cfg_json="$(curl -fsS "http://127.0.0.1:${probe_port}/firebase-applet-config.json" 2>/dev/null)"; then
     if command -v node >/dev/null 2>&1; then
       node -e '

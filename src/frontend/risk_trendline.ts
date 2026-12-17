@@ -57,7 +57,8 @@ export interface TrendMountOptions {
   onClearLocalTrend?: () => void;
 }
 
-const TREND_STORAGE_KEY = 'aicoderisk_risk_trend_v1';
+const TREND_STORAGE_KEY = 'ai_code_risk_analyzer_risk_trend_v1';
+const LEGACY_TREND_STORAGE_KEY = 'aicoderisk_risk_trend_v1';
 const MAX_TREND_ITEMS = 16;
 
 let activeWindowLimit: 6 | 16 = 16;
@@ -143,22 +144,44 @@ export function computeRiskMetrics(result?: TrendAnalysisResultLike | null): {
   };
 }
 
+function sanitizeTrendEntries(parsed: unknown): TrendSessionEntry[] {
+  if (!Array.isArray(parsed)) return [];
+  return parsed
+    .filter((item): item is TrendSessionEntry => {
+      return Boolean(item && typeof item === 'object' && typeof (item as TrendSessionEntry).id === 'string');
+    })
+    .slice(0, MAX_TREND_ITEMS);
+}
+
 function readLocalTrendSessions(): TrendSessionEntry[] {
   try {
     const raw = window.localStorage.getItem(TREND_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.slice(0, MAX_TREND_ITEMS) : [];
+    if (raw) {
+      return sanitizeTrendEntries(JSON.parse(raw));
+    }
+    const legacyRaw = window.localStorage.getItem(LEGACY_TREND_STORAGE_KEY);
+    if (legacyRaw) {
+      const migrated = sanitizeTrendEntries(JSON.parse(legacyRaw));
+      if (migrated.length > 0) {
+        writeLocalTrendSessions(migrated);
+      }
+      return migrated;
+    }
+    return [];
   } catch {
     return [];
   }
 }
 
 function writeLocalTrendSessions(items: TrendSessionEntry[]): void {
-  try {
-    window.localStorage.setItem(TREND_STORAGE_KEY, JSON.stringify(items.slice(0, MAX_TREND_ITEMS)));
-  } catch {
-    // Ignore storage quota errors gracefully
+  let bounded = items.slice(0, MAX_TREND_ITEMS);
+  while (bounded.length > 0) {
+    try {
+      window.localStorage.setItem(TREND_STORAGE_KEY, JSON.stringify(bounded));
+      return;
+    } catch {
+      bounded = bounded.slice(0, bounded.length - 1);
+    }
   }
 }
 
@@ -230,6 +253,7 @@ export function recordSession(input: {
 export function clearLocalTrend(): void {
   try {
     window.localStorage.removeItem(TREND_STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_TREND_STORAGE_KEY);
   } catch {
     // Ignore storage removal errors
   }

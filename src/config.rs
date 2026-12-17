@@ -3,8 +3,46 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
+pub const APP_NAME: &str = "AI Code Risk Analyzer";
+pub const PROJECT_SLUG: &str = "ai-code-risk-analyzer";
+pub const DEFAULT_SERVICE_NAME: &str = "ai-code-risk-analyzer-api";
+pub const DEFAULT_DATABASE_NAME: &str = "ai_code_risk_analyzer";
+pub const APP_DESCRIPTION: &str = "An AI-powered security analysis platform that detects vulnerabilities, identifies security risks, and provides actionable recommendations for improving code security.";
+
 pub const FIREBASE_RUNTIME_CONFIG_FILE: &str = "firebase-applet-config.json";
 
+pub const FIREBASE_ENV_KEY_PAIRS: &[(&str, &str)] = &[
+    ("AICODERISK_FIREBASE_PROJECT_ID", "FIREBASE_PROJECT_ID"),
+    ("AICODERISK_FIREBASE_API_KEY", "FIREBASE_API_KEY"),
+    ("AICODERISK_FIREBASE_APP_ID", "FIREBASE_APP_ID"),
+    ("AICODERISK_FIREBASE_AUTH_DOMAIN", "FIREBASE_AUTH_DOMAIN"),
+    (
+        "AICODERISK_FIREBASE_FIRESTORE_DATABASE_ID",
+        "FIREBASE_FIRESTORE_DATABASE_ID",
+    ),
+    (
+        "AICODERISK_FIREBASE_STORAGE_BUCKET",
+        "FIREBASE_STORAGE_BUCKET",
+    ),
+    (
+        "AICODERISK_FIREBASE_MESSAGING_SENDER_ID",
+        "FIREBASE_MESSAGING_SENDER_ID",
+    ),
+    (
+        "AICODERISK_FIREBASE_OAUTH_CLIENT_ID",
+        "FIREBASE_OAUTH_CLIENT_ID",
+    ),
+    (
+        "AICODERISK_FIREBASE_MEASUREMENT_ID",
+        "FIREBASE_MEASUREMENT_ID",
+    ),
+    (
+        "AICODERISK_FIREBASE_RECAPTCHA_SITE_KEY",
+        "FIREBASE_RECAPTCHA_SITE_KEY",
+    ),
+];
+
+#[allow(dead_code)]
 pub const ALL_FIREBASE_ENV_KEYS: &[&str] = &[
     "FIREBASE_PROJECT_ID",
     "FIREBASE_API_KEY",
@@ -17,6 +55,120 @@ pub const ALL_FIREBASE_ENV_KEYS: &[&str] = &[
     "FIREBASE_MEASUREMENT_ID",
     "FIREBASE_RECAPTCHA_SITE_KEY",
 ];
+
+fn clean_simple_env(raw: &str) -> Option<String> {
+    let cleaned = raw
+        .trim()
+        .trim_matches(|c| c == '"' || c == '\'')
+        .trim()
+        .to_string();
+    if cleaned.is_empty() || is_placeholder_value(&cleaned) {
+        None
+    } else {
+        Some(cleaned)
+    }
+}
+
+pub fn resolve_app_name_with<F>(mut lookup: F) -> String
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    lookup("AICODERISK_APP_NAME")
+        .and_then(|v| clean_simple_env(&v))
+        .unwrap_or_else(|| APP_NAME.to_string())
+}
+
+pub fn resolve_app_name() -> String {
+    resolve_app_name_with(|k| std::env::var(k).ok())
+}
+
+pub fn resolve_project_slug_with<F>(mut lookup: F) -> String
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    lookup("AICODERISK_PROJECT_SLUG")
+        .and_then(|v| clean_simple_env(&v))
+        .unwrap_or_else(|| PROJECT_SLUG.to_string())
+}
+
+pub fn resolve_project_slug() -> String {
+    resolve_project_slug_with(|k| std::env::var(k).ok())
+}
+
+pub fn resolve_app_description_with<F>(mut lookup: F) -> String
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    lookup("AICODERISK_APP_DESCRIPTION")
+        .and_then(|v| clean_simple_env(&v))
+        .unwrap_or_else(|| APP_DESCRIPTION.to_string())
+}
+
+pub fn resolve_app_description() -> String {
+    resolve_app_description_with(|k| std::env::var(k).ok())
+}
+
+pub fn resolve_service_name_with<F>(mut lookup: F) -> String
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    lookup("AICODERISK_SERVICE_NAME")
+        .and_then(|v| clean_simple_env(&v))
+        .unwrap_or_else(|| DEFAULT_SERVICE_NAME.to_string())
+}
+
+pub fn resolve_service_name() -> String {
+    resolve_service_name_with(|k| std::env::var(k).ok())
+}
+
+pub fn resolve_database_name_with<F>(mut lookup: F) -> String
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    lookup("AICODERISK_DATABASE_NAME")
+        .and_then(|v| clean_simple_env(&v))
+        .unwrap_or_else(|| DEFAULT_DATABASE_NAME.to_string())
+}
+
+pub fn resolve_database_name() -> String {
+    resolve_database_name_with(|k| std::env::var(k).ok())
+}
+
+pub fn is_valid_http_base_url(val: &str) -> bool {
+    let trimmed = val.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return false;
+    }
+    let after_scheme = if let Some(rest) = trimmed.strip_prefix("https://") {
+        rest
+    } else if let Some(rest) = trimmed.strip_prefix("http://") {
+        rest
+    } else {
+        return false;
+    };
+    !after_scheme.is_empty()
+        && !trimmed.chars().any(|c| c.is_whitespace())
+        && !trimmed.contains(['"', '\'', '<', '>', '`'])
+}
+
+pub fn resolve_app_url_with<F>(mut lookup: F) -> Option<String>
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    lookup("AICODERISK_APP_URL")
+        .and_then(|v| clean_simple_env(&v))
+        .filter(|u| is_valid_http_base_url(u))
+        .or_else(|| {
+            lookup("APP_URL")
+                .and_then(|v| clean_simple_env(&v))
+                .filter(|u| is_valid_http_base_url(u))
+        })
+        .map(|u| u.trim_end_matches('/').to_string())
+}
+
+pub fn resolve_app_url() -> Option<String> {
+    resolve_app_url_with(|k| std::env::var(k).ok())
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConfigSource {
@@ -73,16 +225,32 @@ pub struct ConfigValidationError {
 
 fn to_env_var_name(key: &str) -> &str {
     match key {
-        "projectId" => "FIREBASE_PROJECT_ID",
-        "apiKey" => "FIREBASE_API_KEY",
-        "appId" => "FIREBASE_APP_ID",
-        "authDomain" => "FIREBASE_AUTH_DOMAIN",
-        "firestoreDatabaseId" => "FIREBASE_FIRESTORE_DATABASE_ID",
-        "storageBucket" => "FIREBASE_STORAGE_BUCKET",
-        "messagingSenderId" => "FIREBASE_MESSAGING_SENDER_ID",
-        "oAuthClientId" => "FIREBASE_OAUTH_CLIENT_ID",
-        "measurementId" => "FIREBASE_MEASUREMENT_ID",
-        "recaptchaSiteKey" => "FIREBASE_RECAPTCHA_SITE_KEY",
+        "projectId" | "AICODERISK_FIREBASE_PROJECT_ID" | "FIREBASE_PROJECT_ID" => {
+            "FIREBASE_PROJECT_ID"
+        }
+        "apiKey" | "AICODERISK_FIREBASE_API_KEY" | "FIREBASE_API_KEY" => "FIREBASE_API_KEY",
+        "appId" | "AICODERISK_FIREBASE_APP_ID" | "FIREBASE_APP_ID" => "FIREBASE_APP_ID",
+        "authDomain" | "AICODERISK_FIREBASE_AUTH_DOMAIN" | "FIREBASE_AUTH_DOMAIN" => {
+            "FIREBASE_AUTH_DOMAIN"
+        }
+        "firestoreDatabaseId"
+        | "AICODERISK_FIREBASE_FIRESTORE_DATABASE_ID"
+        | "FIREBASE_FIRESTORE_DATABASE_ID" => "FIREBASE_FIRESTORE_DATABASE_ID",
+        "storageBucket" | "AICODERISK_FIREBASE_STORAGE_BUCKET" | "FIREBASE_STORAGE_BUCKET" => {
+            "FIREBASE_STORAGE_BUCKET"
+        }
+        "messagingSenderId"
+        | "AICODERISK_FIREBASE_MESSAGING_SENDER_ID"
+        | "FIREBASE_MESSAGING_SENDER_ID" => "FIREBASE_MESSAGING_SENDER_ID",
+        "oAuthClientId"
+        | "AICODERISK_FIREBASE_OAUTH_CLIENT_ID"
+        | "FIREBASE_OAUTH_CLIENT_ID" => "FIREBASE_OAUTH_CLIENT_ID",
+        "measurementId" | "AICODERISK_FIREBASE_MEASUREMENT_ID" | "FIREBASE_MEASUREMENT_ID" => {
+            "FIREBASE_MEASUREMENT_ID"
+        }
+        "recaptchaSiteKey"
+        | "AICODERISK_FIREBASE_RECAPTCHA_SITE_KEY"
+        | "FIREBASE_RECAPTCHA_SITE_KEY" => "FIREBASE_RECAPTCHA_SITE_KEY",
         other => other,
     }
 }
@@ -131,7 +299,7 @@ impl fmt::Display for ConfigValidationError {
         }
         write!(
             f,
-            "Action: Set valid FIREBASE_* values in .env / environment secrets (or copy firebase-applet-config.example.json -> {}) without quotes, spaces, or YOUR_* placeholders.",
+            "Action: Set valid AICODERISK_FIREBASE_* or FIREBASE_* values in .env / environment secrets (or copy firebase-applet-config.example.json -> {}) without quotes, spaces, or YOUR_* placeholders.",
             FIREBASE_RUNTIME_CONFIG_FILE
         )
     }
@@ -530,7 +698,7 @@ fn validate_field_collection(
         is_valid_oauth_client_id,
         "must be a valid Google OAuth client ID ending in '.apps.googleusercontent.com'",
         "Leave unset/empty if not using a custom OAuth Web Client ID, or provide '<id>.apps.googleusercontent.com'",
-        Some("FIREBASE_OAUTH_CLIENT_ID is unset; oAuthClientId will default to empty in /firebase-applet-config.json"),
+        Some("AICODERISK_FIREBASE_OAUTH_CLIENT_ID / FIREBASE_OAUTH_CLIENT_ID is unset; oAuthClientId will default to empty in /firebase-applet-config.json"),
         &mut acc,
     );
 
@@ -674,7 +842,38 @@ pub fn validate_firebase_config_with<F>(
 where
     F: FnMut(&str) -> Option<String>,
 {
-    let env_values: Vec<Option<String>> = ALL_FIREBASE_ENV_KEYS.iter().map(|k| lookup(k)).collect();
+    let mut env_values: Vec<Option<String>> = Vec::with_capacity(FIREBASE_ENV_KEY_PAIRS.len());
+    let mut key_names_vec: Vec<&'static str> = Vec::with_capacity(FIREBASE_ENV_KEY_PAIRS.len());
+
+    let primary_project = lookup("AICODERISK_FIREBASE_PROJECT_ID").filter(|v| !v.is_empty());
+    let legacy_project = lookup("FIREBASE_PROJECT_ID").filter(|v| !v.is_empty());
+    let overrides_different_project = matches!(
+        (&primary_project, &legacy_project),
+        (Some(p), Some(l)) if p != l
+    );
+
+    for (idx, (primary, legacy)) in FIREBASE_ENV_KEY_PAIRS.iter().enumerate() {
+        let primary_val = lookup(primary).filter(|v| !v.is_empty());
+        if let Some(v) = primary_val {
+            env_values.push(Some(v));
+            key_names_vec.push(*primary);
+            continue;
+        }
+
+        // Never inherit project-specific routing/DB/OAuth metadata from a different legacy project
+        let project_scoped = matches!(idx, 3 | 4 | 5 | 7 | 8 | 9);
+        if overrides_different_project && project_scoped {
+            if idx == 4 {
+                env_values.push(Some("(default)".to_string()));
+            } else {
+                env_values.push(None);
+            }
+            key_names_vec.push(*primary);
+        } else {
+            env_values.push(lookup(legacy));
+            key_names_vec.push(*legacy);
+        }
+    }
 
     let any_env_set = env_values
         .iter()
@@ -698,16 +897,16 @@ where
         env_values[8].clone(),
         env_values[9].clone(),
         [
-            "FIREBASE_PROJECT_ID",
-            "FIREBASE_API_KEY",
-            "FIREBASE_APP_ID",
-            "FIREBASE_AUTH_DOMAIN",
-            "FIREBASE_FIRESTORE_DATABASE_ID",
-            "FIREBASE_STORAGE_BUCKET",
-            "FIREBASE_MESSAGING_SENDER_ID",
-            "FIREBASE_OAUTH_CLIENT_ID",
-            "FIREBASE_MEASUREMENT_ID",
-            "FIREBASE_RECAPTCHA_SITE_KEY",
+            key_names_vec[0],
+            key_names_vec[1],
+            key_names_vec[2],
+            key_names_vec[3],
+            key_names_vec[4],
+            key_names_vec[5],
+            key_names_vec[6],
+            key_names_vec[7],
+            key_names_vec[8],
+            key_names_vec[9],
         ],
         ConfigSource::Environment,
         !any_env_set,
@@ -935,5 +1134,121 @@ mod tests {
         assert!(rendered.contains("FIREBASE_APP_ID=<valid_value>"));
         assert!(rendered.contains("FIREBASE_FIRESTORE_DATABASE_ID=<valid_value>"));
         assert!(rendered.contains("FIREBASE_MESSAGING_SENDER_ID=<valid_value>"));
+    }
+
+    #[test]
+    fn prefers_aicoderisk_prefixed_firebase_and_service_vars_with_legacy_fallback() {
+        let mut vars = HashMap::new();
+        vars.insert("AICODERISK_FIREBASE_PROJECT_ID", "prefixed-risk-proj".to_string());
+        vars.insert("FIREBASE_PROJECT_ID", "legacy-project".to_string());
+        vars.insert("AICODERISK_FIREBASE_API_KEY", String::new()); // empty must fall back
+        vars.insert("FIREBASE_API_KEY", synthetic_api_key());
+        vars.insert(
+            "AICODERISK_FIREBASE_APP_ID",
+            "1:522896267186:web:abcdef1234567890".to_string(),
+        );
+        vars.insert(
+            "AICODERISK_FIREBASE_FIRESTORE_DATABASE_ID",
+            "(default)".to_string(),
+        );
+        vars.insert("FIREBASE_MESSAGING_SENDER_ID", "522896267186".to_string());
+        vars.insert("AICODERISK_SERVICE_NAME", "custom-risk-api".to_string());
+        vars.insert("AICODERISK_DATABASE_NAME", "custom_risk_db".to_string());
+        vars.insert(
+            "AICODERISK_APP_URL",
+            "https://ai-code-risk-analyzer.ai.studio/".to_string(),
+        );
+        vars.insert("APP_URL", "http://localhost:3000".to_string());
+
+        let cfg = validate_firebase_config_with(
+            |k| vars.get(k).cloned(),
+            None,
+            Path::new(FIREBASE_RUNTIME_CONFIG_FILE),
+        )
+        .expect("prefixed vars with legacy fallback should pass");
+        assert_eq!(cfg.project_id, "prefixed-risk-proj");
+        assert_eq!(
+            resolve_service_name_with(|k| vars.get(k).cloned()),
+            "custom-risk-api"
+        );
+        assert_eq!(
+            resolve_database_name_with(|k| vars.get(k).cloned()),
+            "custom_risk_db"
+        );
+        assert_eq!(
+            resolve_app_url_with(|k| vars.get(k).cloned()).as_deref(),
+            Some("https://ai-code-risk-analyzer.ai.studio")
+        );
+
+        // Verify defaults and malformed APP_URL fallback
+        let mut bad_url_vars = HashMap::new();
+        bad_url_vars.insert("AICODERISK_APP_URL", "javascript:alert(1)".to_string());
+        bad_url_vars.insert("APP_URL", "https://fallback.example.org/".to_string());
+        assert_eq!(
+            resolve_app_url_with(|k| bad_url_vars.get(k).cloned()).as_deref(),
+            Some("https://fallback.example.org")
+        );
+        assert_eq!(
+            resolve_service_name_with(|_| None),
+            DEFAULT_SERVICE_NAME
+        );
+        assert_eq!(
+            resolve_database_name_with(|_| None),
+            DEFAULT_DATABASE_NAME
+        );
+        assert_eq!(resolve_app_name_with(|_| None), APP_NAME);
+        assert_eq!(resolve_project_slug_with(|_| None), PROJECT_SLUG);
+        assert_eq!(resolve_app_description_with(|_| None), APP_DESCRIPTION);
+
+        let mut identity_vars = HashMap::new();
+        identity_vars.insert("AICODERISK_APP_NAME", "Custom Risk Analyzer".to_string());
+        identity_vars.insert("AICODERISK_PROJECT_SLUG", "custom-risk-slug".to_string());
+        identity_vars.insert(
+            "AICODERISK_APP_DESCRIPTION",
+            "Custom security platform".to_string(),
+        );
+        assert_eq!(
+            resolve_app_name_with(|k| identity_vars.get(k).cloned()),
+            "Custom Risk Analyzer"
+        );
+        assert_eq!(
+            resolve_project_slug_with(|k| identity_vars.get(k).cloned()),
+            "custom-risk-slug"
+        );
+        assert_eq!(
+            resolve_app_description_with(|k| identity_vars.get(k).cloned()),
+            "Custom security platform"
+        );
+    }
+
+    #[test]
+    fn switching_project_via_aicoderisk_prefix_isolates_legacy_db_and_oauth() {
+        let mut vars = valid_env_map();
+        vars.insert(
+            "FIREBASE_OAUTH_CLIENT_ID",
+            "123456-oldproject.apps.googleusercontent.com".to_string(),
+        );
+        vars.insert("AICODERISK_FIREBASE_PROJECT_ID", "aicode-riskanalysiser".to_string());
+        vars.insert("AICODERISK_FIREBASE_API_KEY", synthetic_api_key());
+        vars.insert(
+            "AICODERISK_FIREBASE_APP_ID",
+            "1:37548778581:web:99bf734e83de4b2856e0dc".to_string(),
+        );
+        vars.insert("AICODERISK_FIREBASE_MESSAGING_SENDER_ID", "37548778581".to_string());
+        vars.insert("AICODERISK_FIREBASE_MEASUREMENT_ID", "G-53NTBC5Q4Q".to_string());
+
+        let cfg = validate_firebase_config_with(
+            |k| vars.get(k).cloned(),
+            None,
+            Path::new(FIREBASE_RUNTIME_CONFIG_FILE),
+        )
+        .expect("switching project with AICODERISK_FIREBASE_PROJECT_ID should succeed cleanly");
+
+        assert_eq!(cfg.project_id, "aicode-riskanalysiser");
+        assert_eq!(cfg.firestore_database_id, "(default)");
+        assert_eq!(cfg.auth_domain, "aicode-riskanalysiser.firebaseapp.com");
+        assert_eq!(cfg.storage_bucket, "aicode-riskanalysiser.firebasestorage.app");
+        assert_eq!(cfg.measurement_id, "G-53NTBC5Q4Q");
+        assert!(cfg.oauth_client_id.is_empty());
     }
 }

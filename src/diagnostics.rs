@@ -47,8 +47,9 @@ pub fn resolve_port_from_str(raw: Option<&str>) -> PortResolution {
     }
 }
 
-pub fn resolve_server_port_with(
-    port_raw: Option<&str>,
+pub fn resolve_server_port_with_primary(
+    primary_port_raw: Option<&str>,
+    legacy_port_raw: Option<&str>,
     default_app_port_raw: Option<&str>,
     nginx_port_raw: Option<&str>,
 ) -> PortResolution {
@@ -62,23 +63,47 @@ pub fn resolve_server_port_with(
         .filter(|&p| p > 0 && Some(p) != nginx_port)
         .unwrap_or(3000);
 
-    match port_raw.and_then(clean_env_value) {
+    let (chosen_raw, source_label) = match primary_port_raw.and_then(clean_env_value) {
+        Some(v) => (Some(v), "AICODERISK_PORT env"),
+        None => (
+            legacy_port_raw.and_then(clean_env_value),
+            "PORT env",
+        ),
+    };
+
+    match chosen_raw {
         Some(val) => match val.parse::<u16>() {
             Ok(p) if p > 0 && Some(p) == nginx_port => PortResolution {
                 port: default_app_port,
-                source: "DEFAULT_APP_PORT fallback (PORT matches NGINX_PORT proxy)",
+                source: "DEFAULT_APP_PORT fallback (port matches NGINX_PORT proxy)",
                 raw_invalid: None,
             },
             Ok(p) if p > 0 => PortResolution {
                 port: p,
-                source: "PORT env",
+                source: source_label,
                 raw_invalid: None,
             },
-            _ => PortResolution {
-                port: default_app_port,
-                source: "default 3000 (invalid PORT fallback)",
-                raw_invalid: Some(val),
-            },
+            _ => {
+                // If AICODERISK_PORT was invalid, try valid legacy PORT before falling back to default 3000
+                if source_label == "AICODERISK_PORT env" {
+                    if let Some(legacy_val) = legacy_port_raw.and_then(clean_env_value) {
+                        if let Ok(lp) = legacy_val.parse::<u16>() {
+                            if lp > 0 && Some(lp) != nginx_port {
+                                return PortResolution {
+                                    port: lp,
+                                    source: "PORT env fallback (invalid AICODERISK_PORT)",
+                                    raw_invalid: Some(val),
+                                };
+                            }
+                        }
+                    }
+                }
+                PortResolution {
+                    port: default_app_port,
+                    source: "default 3000 (invalid port fallback)",
+                    raw_invalid: Some(val),
+                }
+            }
         },
         None => PortResolution {
             port: default_app_port,
@@ -88,8 +113,18 @@ pub fn resolve_server_port_with(
     }
 }
 
+#[cfg(test)]
+pub fn resolve_server_port_with(
+    port_raw: Option<&str>,
+    default_app_port_raw: Option<&str>,
+    nginx_port_raw: Option<&str>,
+) -> PortResolution {
+    resolve_server_port_with_primary(None, port_raw, default_app_port_raw, nginx_port_raw)
+}
+
 pub fn resolve_server_port() -> PortResolution {
-    resolve_server_port_with(
+    resolve_server_port_with_primary(
+        std::env::var("AICODERISK_PORT").ok().as_deref(),
         std::env::var("PORT").ok().as_deref(),
         std::env::var("DEFAULT_APP_PORT").ok().as_deref(),
         std::env::var("NGINX_PORT").ok().as_deref(),
@@ -166,6 +201,20 @@ fn classify_env_status(val: Option<String>, placeholders: &[&str]) -> EnvVarStat
     }
 }
 
+fn lookup_non_empty<F>(lookup: &mut F, keys: &[&str]) -> Option<String>
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    for key in keys {
+        if let Some(val) = lookup(key) {
+            if !val.trim().is_empty() {
+                return Some(val);
+            }
+        }
+    }
+    None
+}
+
 pub fn evaluate_runtime_env_audit_with<F>(
     mut lookup: F,
     firebase_json_file_exists: bool,
@@ -173,31 +222,61 @@ pub fn evaluate_runtime_env_audit_with<F>(
 where
     F: FnMut(&str) -> Option<String>,
 {
-    let gemini = lookup("GEMINI_API_KEY").or_else(|| lookup("GOOGLE_API_KEY"));
+    let gemini = lookup_non_empty(
+        &mut lookup,
+        &["AICODERISK_GEMINI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"],
+    );
     RuntimeEnvAudit {
         gemini_api_key: classify_env_status(
             gemini,
             &["MY_GEMINI_API_KEY", "YOUR_GEMINI_API_KEY", "PLACEHOLDER"],
         ),
         firebase_project_id: classify_env_status(
-            lookup("FIREBASE_PROJECT_ID"),
+            lookup_non_empty(
+                &mut lookup,
+                &["AICODERISK_FIREBASE_PROJECT_ID", "FIREBASE_PROJECT_ID"],
+            ),
             &["YOUR_FIREBASE_PROJECT_ID", "remixed-project-id"],
         ),
         firebase_api_key: classify_env_status(
-            lookup("FIREBASE_API_KEY"),
+            lookup_non_empty(
+                &mut lookup,
+                &["AICODERISK_FIREBASE_API_KEY", "FIREBASE_API_KEY"],
+            ),
             &["YOUR_FIREBASE_API_KEY", "MY_FIREBASE_API_KEY"],
         ),
-        firebase_app_id: classify_env_status(lookup("FIREBASE_APP_ID"), &["YOUR_FIREBASE_APP_ID"]),
+        firebase_app_id: classify_env_status(
+            lookup_non_empty(
+                &mut lookup,
+                &["AICODERISK_FIREBASE_APP_ID", "FIREBASE_APP_ID"],
+            ),
+            &["YOUR_FIREBASE_APP_ID"],
+        ),
         firebase_firestore_database_id: classify_env_status(
-            lookup("FIREBASE_FIRESTORE_DATABASE_ID"),
+            lookup_non_empty(
+                &mut lookup,
+                &[
+                    "AICODERISK_FIREBASE_FIRESTORE_DATABASE_ID",
+                    "FIREBASE_FIRESTORE_DATABASE_ID",
+                ],
+            ),
             &["YOUR_FIREBASE_FIRESTORE_DATABASE_ID"],
         ),
         firebase_messaging_sender_id: classify_env_status(
-            lookup("FIREBASE_MESSAGING_SENDER_ID"),
+            lookup_non_empty(
+                &mut lookup,
+                &[
+                    "AICODERISK_FIREBASE_MESSAGING_SENDER_ID",
+                    "FIREBASE_MESSAGING_SENDER_ID",
+                ],
+            ),
             &["YOUR_FIREBASE_MESSAGING_SENDER_ID"],
         ),
         firebase_oauth_client_id: classify_env_status(
-            lookup("FIREBASE_OAUTH_CLIENT_ID"),
+            lookup_non_empty(
+                &mut lookup,
+                &["AICODERISK_FIREBASE_OAUTH_CLIENT_ID", "FIREBASE_OAUTH_CLIENT_ID"],
+            ),
             &["YOUR_FIREBASE_OAUTH_CLIENT_ID"],
         ),
         firebase_json_file_exists,
@@ -214,50 +293,64 @@ pub fn log_startup_diagnostics(
     port_res: &PortResolution,
     env_audit: &RuntimeEnvAudit,
 ) {
+    let app_name = crate::config::resolve_app_name();
+    let project_slug = crate::config::resolve_project_slug();
+    let service_name = crate::config::resolve_service_name();
+    let database_name = crate::config::resolve_database_name();
+    let app_url = crate::config::resolve_app_url();
+    let gemini_model = crate::analyzer::resolve_gemini_model();
+
     tracing::info!(
+        app_name = %app_name,
+        project_slug = %project_slug,
+        service = %service_name,
+        database = %database_name,
+        app_url = %app_url.as_deref().unwrap_or("unset"),
+        gemini_model = %gemini_model,
         dotenv = %dotenv_status,
         port = port_res.port,
         port_source = %port_res.source,
         runtime_env = %env_audit.summary_line(),
-        "Startup runtime & environment diagnostics"
+        "{} startup runtime & environment diagnostics",
+        app_name
     );
 
     if let Some(ref invalid_port) = port_res.raw_invalid {
         tracing::warn!(
             raw_port = %invalid_port,
             fallback_port = port_res.port,
-            "Invalid PORT environment variable value; falling back to default port"
+            "Invalid AICODERISK_PORT / PORT value; using safe fallback port"
         );
     }
 
     if !env_audit.gemini_api_key.is_loaded() {
         tracing::warn!(
             status = %env_audit.gemini_api_key.label(),
-            "GEMINI_API_KEY / GOOGLE_API_KEY is not configured; running in deterministic Rust static analysis mode"
+            "AICODERISK_GEMINI_API_KEY / GEMINI_API_KEY / GOOGLE_API_KEY is not configured; running in deterministic Rust static analysis mode"
         );
     }
 
     if !env_audit.firebase_messaging_sender_id.is_loaded() {
         tracing::warn!(
             status = %env_audit.firebase_messaging_sender_id.label(),
-            "FIREBASE_MESSAGING_SENDER_ID is not present at runtime; Firebase config will omit messagingSenderId"
+            "AICODERISK_FIREBASE_MESSAGING_SENDER_ID / FIREBASE_MESSAGING_SENDER_ID is not present at runtime; Firebase config will omit messagingSenderId"
         );
     } else {
-        tracing::info!("FIREBASE_MESSAGING_SENDER_ID verified at runtime");
+        tracing::info!("Firebase Messaging Sender ID verified at runtime");
     }
 
     if !env_audit.firebase_oauth_client_id.is_loaded() {
         tracing::warn!(
             status = %env_audit.firebase_oauth_client_id.label(),
-            "FIREBASE_OAUTH_CLIENT_ID is not present at runtime; Firebase config will omit oAuthClientId"
+            "AICODERISK_FIREBASE_OAUTH_CLIENT_ID / FIREBASE_OAUTH_CLIENT_ID is not present at runtime; Firebase config will omit oAuthClientId"
         );
     } else {
-        tracing::info!("FIREBASE_OAUTH_CLIENT_ID verified at runtime");
+        tracing::info!("Firebase OAuth Client ID verified at runtime");
     }
 
     if !env_audit.firebase_env_ready() && !env_audit.firebase_json_file_exists {
         tracing::warn!(
-            "Firebase runtime config unavailable (missing FIREBASE_PROJECT_ID / FIREBASE_API_KEY and no {} fallback); /firebase-applet-config.json will return 404",
+            "Firebase runtime config unavailable (missing AICODERISK_FIREBASE_* / FIREBASE_* and no {} fallback); /firebase-applet-config.json will return 404",
             FIREBASE_RUNTIME_CONFIG_FILE
         );
     }
@@ -362,5 +455,29 @@ mod tests {
         assert!(!summary.contains("secret-gemini-value-999"));
         assert!(!summary.contains("secret-firebase-key-888"));
         assert!(!summary.contains("522896267186"));
+    }
+
+    #[test]
+    fn prefers_aicoderisk_prefixed_port_and_recovers_on_invalid_port() {
+        let prefixed = resolve_server_port_with_primary(Some("4100"), Some("3000"), None, None);
+        assert_eq!(prefixed.port, 4100);
+        assert_eq!(prefixed.source, "AICODERISK_PORT env");
+        assert_eq!(prefixed.raw_invalid, None);
+
+        let fallback_from_invalid_primary =
+            resolve_server_port_with_primary(Some("bad-port"), Some("3000"), None, None);
+        assert_eq!(fallback_from_invalid_primary.port, 3000);
+        assert_eq!(
+            fallback_from_invalid_primary.raw_invalid.as_deref(),
+            Some("bad-port")
+        );
+
+        let mut vars = std::collections::HashMap::new();
+        vars.insert("AICODERISK_GEMINI_API_KEY", "actual-prefixed-gemini-key");
+        vars.insert("AICODERISK_FIREBASE_PROJECT_ID", "prefixed-fb-project");
+        vars.insert("FIREBASE_API_KEY", "fallback-firebase-key");
+        let audit = evaluate_runtime_env_audit_with(|k| vars.get(k).map(|v| (*v).to_string()), false);
+        assert!(audit.gemini_api_key.is_loaded());
+        assert!(audit.firebase_env_ready());
     }
 }

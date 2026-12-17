@@ -280,6 +280,7 @@ pub struct VulnerabilityView {
 #[template(path = "index.html")]
 pub struct IndexTemplate {
     pub mode: String,
+    pub canonical_url: String,
     pub presets: &'static [PresetSnippet],
     pub initial_language: String,
     pub initial_filename: String,
@@ -1250,7 +1251,7 @@ pub fn build_results_template(
         provider: result
             .provider
             .clone()
-            .unwrap_or_else(|| "AICodeRisk V2 Rust Engine".to_string()),
+            .unwrap_or_else(|| "AI Code Risk Analyzer (Rust Engine)".to_string()),
         language_label: result
             .language
             .clone()
@@ -1778,6 +1779,7 @@ mod tests {
     fn header_and_results_replace_source_zip_with_github_repo_link() {
         let tpl = IndexTemplate {
             mode: "modern".to_string(),
+            canonical_url: String::new(),
             presets: PRESET_SNIPPETS,
             initial_language: "Python".to_string(),
             initial_filename: "sample.py".to_string(),
@@ -1802,6 +1804,7 @@ mod tests {
         for mode in ["modern", "classic"] {
             let tpl = IndexTemplate {
                 mode: mode.to_string(),
+                canonical_url: String::new(),
                 presets: PRESET_SNIPPETS,
                 initial_language: "Python".to_string(),
                 initial_filename: "sample.py".to_string(),
@@ -1822,6 +1825,7 @@ mod tests {
         for mode in ["modern", "classic"] {
             let tpl = IndexTemplate {
                 mode: mode.to_string(),
+                canonical_url: String::new(),
                 presets: PRESET_SNIPPETS,
                 initial_language: "python".to_string(),
                 initial_filename: "sample.py".to_string(),
@@ -1856,6 +1860,7 @@ mod tests {
         for mode in ["modern", "classic"] {
             let tpl = IndexTemplate {
                 mode: mode.to_string(),
+                canonical_url: String::new(),
                 presets: PRESET_SNIPPETS,
                 initial_language: "python".to_string(),
                 initial_filename: "sample.py".to_string(),
@@ -1877,6 +1882,7 @@ mod tests {
         for mode in ["modern", "classic"] {
             let tpl = IndexTemplate {
                 mode: mode.to_string(),
+                canonical_url: String::new(),
                 presets: PRESET_SNIPPETS,
                 initial_language: "python".to_string(),
                 initial_filename: "sample.py".to_string(),

@@ -1,13 +1,13 @@
 # Application Security Architecture & Threat Model (Rust)
 
-This document outlines the security architecture, threat model, and defense-in-depth safeguards implemented in the **AI Code Risk Analyzer (AICodeRisk)** Rust platform.
+This document outlines the security architecture, threat model, and defense-in-depth safeguards implemented in the **AI Code Risk Analyzer** (`ai-code-risk-analyzer-api`) Rust platform.
 
 ---
 
 ## 1. Security Architecture Principles
 
-1. **Zero Client-Side Secret Exposure**: `GEMINI_API_KEY` is loaded strictly on the server via `dotenvy` and `std::env::var`, never passed into Askama templates or browser responses.
-2. **Runtime Firebase Config Isolation**: Browser Firebase config for the **AI Code Risk Analyzer** (`ai-code-risk-analyzer`) cloud project is loaded dynamically at runtime from `FIREBASE_*` environment variables or a gitignored `firebase-applet-config.json` file (never embedded at compile time via `include_str!` and never committed to Git). Production browser keys should be restricted in Google Cloud Console (`AI Code Risk Analyzer`) to allowed HTTP referrers and required Firebase APIs only.
+1. **Zero Client-Side Secret Exposure**: `AICODERISK_GEMINI_API_KEY` (with fallback to `GEMINI_API_KEY` / `GOOGLE_API_KEY`) is loaded strictly on the server via `dotenvy` and `std::env::var`, never passed into Askama templates or browser responses.
+2. **Runtime Firebase Config Isolation**: Browser Firebase config for **AI Code Risk Analyzer** (`ai-code-risk-analyzer`) is loaded dynamically at runtime from `AICODERISK_FIREBASE_*` (or legacy `FIREBASE_*`) environment variables or a gitignored `firebase-applet-config.json` file (never embedded at compile time via `include_str!` and never committed to Git). Production browser keys should be restricted in Google Cloud Console to allowed HTTP referrers and required Firebase APIs only. See [Firebase Migration Guide](firebase-migration.md) for non-destructive project migration steps.
 3. **Mandatory Redaction of Scanned Secrets**: Any secret detected inside analyzed code or manifests is masked (`src/secrets/mod.rs::redact_secrets_in_text`) before storing evidence, sending snippets to Gemini, rendering reports, or exporting CSV/JSON/HTML/ZIP artifacts.
 4. **Memory & XSS Safety**: Rust ownership prevents memory corruption; Tree-sitter parses untrusted code using bounded iterative traversal without executing target code; Askama auto-escapes all variables and `highlight_matches_html` escapes HTML before `<mark>` insertion.
 5. **Prompt-Injection Defense**: Analyzed code is redacted, wrapped in inert blocks, and sent with strict `systemInstruction` boundaries and `responseSchema` JSON validation.

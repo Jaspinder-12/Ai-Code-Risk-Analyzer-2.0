@@ -35,6 +35,9 @@ const RISK_TRENDLINE_JS: &str = include_str!("../static/risk-trendline.js");
 const LOGO_PNG: &[u8] = include_bytes!("../static/logo.png");
 const FAVICON_32_PNG: &[u8] = include_bytes!("../static/favicon-32.png");
 const APPLE_TOUCH_ICON_PNG: &[u8] = include_bytes!("../static/apple-touch-icon.png");
+const PWA_192_PNG: &[u8] = include_bytes!("../static/pwa-192x192.png");
+const PWA_512_PNG: &[u8] = include_bytes!("../static/pwa-512x512.png");
+const PWA_MASKABLE_512_PNG: &[u8] = include_bytes!("../static/pwa-maskable-512x512.png");
 const FAVICON_ICO: &[u8] = include_bytes!("../favicon.ico");
 const SOLAR_SHIELD_ICON_PNG: &[u8] =
     include_bytes!("../public/assets/aistudio/icon_old_efbc8d2f.png");
@@ -106,6 +109,7 @@ pub async fn index_handler(Query(params): Query<IndexQuery>) -> impl IntoRespons
         initial_lines,
         initial_line_numbers,
         initial_results_html,
+        canonical_url: config::resolve_app_url().unwrap_or_default(),
     };
 
     match tpl.render() {
@@ -229,6 +233,155 @@ pub async fn static_apple_touch_icon_handler() -> impl IntoResponse {
     )
 }
 
+pub async fn static_pwa_192_handler() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        PWA_192_PNG,
+    )
+}
+
+pub async fn static_pwa_512_handler() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        PWA_512_PNG,
+    )
+}
+
+pub async fn static_pwa_maskable_512_handler() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        PWA_MASKABLE_512_PNG,
+    )
+}
+
+pub async fn manifest_handler() -> impl IntoResponse {
+    let manifest_json = json!({
+        "id": "/",
+        "name": config::resolve_app_name(),
+        "short_name": "RiskAnalyzer",
+        "description": config::resolve_app_description(),
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#020617",
+        "theme_color": "#020617",
+        "icons": [
+            {
+                "src": "/static/pwa-192x192.png",
+                "sizes": "192x192",
+                "type": "image/png",
+                "purpose": "any"
+            },
+            {
+                "src": "/static/pwa-512x512.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "any"
+            },
+            {
+                "src": "/static/pwa-maskable-512x512.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "maskable"
+            }
+        ]
+    });
+    (
+        [
+            (
+                header::CONTENT_TYPE,
+                "application/manifest+json; charset=utf-8",
+            ),
+            (header::CACHE_CONTROL, "public, max-age=3600"),
+        ],
+        manifest_json.to_string(),
+    )
+}
+
+pub async fn fallback_handler(
+    uri: axum::http::Uri,
+    headers: axum::http::HeaderMap,
+) -> Response {
+    let path = uri.path();
+    let is_htmx = headers
+        .get("hx-request")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.eq_ignore_ascii_case("true"));
+    let wants_json = path.starts_with("/api/")
+        || path == "/firebase-applet-config.json"
+        || headers
+            .get(header::ACCEPT)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|a| a.contains("application/json") && !a.contains("text/html"));
+
+    if wants_json {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({
+                "status": "error",
+                "code": 404,
+                "app": config::resolve_app_name(),
+                "service": config::resolve_service_name(),
+                "error": "Requested endpoint or resource was not found.",
+                "path": path,
+            })),
+        )
+            .into_response();
+    }
+
+    if is_htmx {
+        let html = ResultsTemplate::error(
+            "Requested action or endpoint could not be found. Please refresh AI Code Risk Analyzer and retry.".to_string(),
+        )
+        .render()
+        .unwrap_or_default();
+        return (StatusCode::NOT_FOUND, Html(html)).into_response();
+    }
+
+    let safe_path = path
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;");
+    let html = format!(
+        r#"<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>404 Not Found — {app_name}</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png" />
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6 font-sans antialiased">
+  <main class="max-w-md w-full rounded-2xl bg-slate-900 border border-slate-800 p-7 text-center shadow-2xl">
+    <div class="text-xs font-mono uppercase tracking-widest text-cyan-400 mb-2">{app_name}</div>
+    <h1 class="text-2xl font-bold text-white mb-2">Page Not Found (404)</h1>
+    <p class="text-xs text-slate-400 leading-relaxed mb-5">
+      The requested path <code class="font-mono text-slate-200 bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800">{safe_path}</code> does not exist on this server.
+    </p>
+    <div class="flex items-center justify-center gap-3 flex-wrap">
+      <a href="/?mode=modern" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition">Open Workbench</a>
+      <a href="/?mode=classic" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition">Classic View</a>
+    </div>
+  </main>
+</body>
+</html>"#,
+        app_name = config::resolve_app_name(),
+        safe_path = safe_path,
+    );
+    (StatusCode::NOT_FOUND, Html(html)).into_response()
+}
+
 pub async fn solar_shield_icon_handler() -> impl IntoResponse {
     (
         [
@@ -242,7 +395,11 @@ pub async fn solar_shield_icon_handler() -> impl IntoResponse {
 pub async fn health_handler() -> impl IntoResponse {
     Json(json!({
         "status": "ok",
-        "service": "AICodeRisk V2 Security Analyzer (Rust)",
+        "app": config::resolve_app_name(),
+        "slug": config::resolve_project_slug(),
+        "service": config::resolve_service_name(),
+        "database": config::resolve_database_name(),
+        "ai_model": crate::analyzer::resolve_gemini_model(),
         "registry_version": RULE_REGISTRY_VERSION,
         "cwe_catalog": CWE_CATALOG_VERSION,
         "attack_metadata": ATTACK_METADATA_VERSION,
@@ -365,7 +522,7 @@ pub async fn api_analyze_bundle_handler(
         risk_level: Some(assessment.overall_risk_level.to_string()),
         vulnerabilities: Some(deduped),
         confidence_score: Some(assessment.overall_confidence),
-        provider: Some("AICodeRisk V2 Multi-File Rust Security Engine".to_string()),
+        provider: Some("AI Code Risk Analyzer Multi-File Rust Security Engine".to_string()),
         static_findings_count: Some(aggregated_static.len()),
         static_findings: Some(aggregated_static),
         language: Some(if languages.is_empty() {
@@ -740,7 +897,11 @@ pub async fn export_handler(
     let Some(cached) = state.get_audit(&params.audit_id).await else {
         return (
             StatusCode::NOT_FOUND,
-            "Audit session not found. Please run an analysis first.",
+            Json(json!({
+                "status": "error",
+                "app": config::APP_NAME,
+                "error": "Audit session expired or not found. Please run a security analysis first."
+            })),
         )
             .into_response();
     };
@@ -807,7 +968,10 @@ pub async fn export_handler(
                     (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_string()),
                     (
                         header::CONTENT_DISPOSITION,
-                        format!("attachment; filename=\"aicoderisk-findings-{}.csv\"", ts),
+                        format!(
+                            "attachment; filename=\"ai-code-risk-analyzer-findings-{}.csv\"",
+                            ts
+                        ),
                     ),
                 ],
                 csv,
@@ -827,7 +991,10 @@ pub async fn export_handler(
                     ),
                     (
                         header::CONTENT_DISPOSITION,
-                        format!("attachment; filename=\"aicoderisk-audit-{}.json\"", ts),
+                        format!(
+                            "attachment; filename=\"ai-code-risk-analyzer-audit-{}.json\"",
+                            ts
+                        ),
                     ),
                 ],
                 json_str,
@@ -845,7 +1012,7 @@ pub async fn export_handler(
                     (
                         header::CONTENT_DISPOSITION,
                         format!(
-                            "attachment; filename=\"aicoderisk-audit-bundle-{}.zip\"",
+                            "attachment; filename=\"ai-code-risk-analyzer-audit-bundle-{}.zip\"",
                             ts
                         ),
                     ),
@@ -857,12 +1024,22 @@ pub async fn export_handler(
                 tracing::error!(error = %e, "Failed to generate audit zip archive");
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    "Failed to generate audit export archive.",
+                    Json(json!({
+                        "status": "error",
+                        "error": "Failed to generate audit export archive."
+                    })),
                 )
                     .into_response()
             }
         },
-        _ => (StatusCode::BAD_REQUEST, "Unsupported export format").into_response(),
+        _ => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "status": "error",
+                "error": "Unsupported export format. Allowed formats: pdf, csv, zip, json."
+            })),
+        )
+            .into_response(),
     }
 }
 
@@ -896,7 +1073,7 @@ pub async fn api_batch_remediate_handler(
             StatusCode::BAD_REQUEST,
             Json(json!({
                 "success": false,
-                "error": "Gemini API key is not configured. Please set GEMINI_API_KEY in Settings > Secrets or environment."
+                "error": "Gemini API key is not configured. Set AICODERISK_GEMINI_API_KEY or GEMINI_API_KEY in Settings > Secrets or environment."
             })),
         )
             .into_response();

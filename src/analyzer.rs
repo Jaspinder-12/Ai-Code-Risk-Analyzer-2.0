@@ -12,7 +12,7 @@ use crate::scoring::{compute_risk_assessment, deduplicate_findings};
 use crate::secrets::redact_secrets_in_text;
 use crate::static_scanner::{language_display_name, run_full_static_pipeline_async};
 
-const GEMINI_MODEL: &str = "gemini-4-hydrogen";
+pub const DEFAULT_GEMINI_MODEL: &str = "gemini-4-hydrogen";
 const MAX_INPUT_BYTES: usize = 50 * 1024 * 1024; // 50 MB per file safety limit
 const MAX_AI_AUDIT_BYTES: usize = 256 * 1024; // 256 KB prioritized excerpt cap for Gemini AI
 const MAX_NOVEL_AI_FINDINGS: usize = 50;
@@ -127,8 +127,8 @@ pub(crate) fn parse_gemini_api_error(
             http_status: Some(http_code),
             rpc_status,
             reason,
-            user_message: "Gemini API key is invalid or unauthorized. Please check or update GEMINI_API_KEY in Settings > Secrets.".to_string(),
-            audit_note: "Gemini API key was rejected (check GEMINI_API_KEY in Settings > Secrets); deterministic Rust AST & security findings are shown.".to_string(),
+            user_message: "Gemini API key is invalid or unauthorized. Please check or update AICODERISK_GEMINI_API_KEY / GEMINI_API_KEY in Settings > Secrets.".to_string(),
+            audit_note: "Gemini API key was rejected (check AICODERISK_GEMINI_API_KEY / GEMINI_API_KEY in Settings > Secrets); deterministic Rust AST & security findings are shown.".to_string(),
         };
     }
 
@@ -168,9 +168,10 @@ async fn post_gemini_generate_content(
     timeout_secs: u64,
     context_label: &str,
 ) -> Result<GeminiResponse, GeminiCallError> {
+    let model = resolve_gemini_model();
     let endpoint = format!(
         "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
-        GEMINI_MODEL
+        model
     );
 
     let max_attempts = 2usize;
@@ -294,7 +295,10 @@ struct ParsedAuditVuln {
     confidence_score: Option<f64>,
 }
 
-pub fn get_gemini_api_key() -> Option<String> {
+pub fn resolve_gemini_api_key_with<F>(mut lookup: F) -> Option<String>
+where
+    F: FnMut(&str) -> Option<String>,
+{
     let sanitize = |raw: String| -> Option<String> {
         let cleaned = raw
             .trim()
@@ -302,8 +306,11 @@ pub fn get_gemini_api_key() -> Option<String> {
             .trim()
             .to_string();
         if cleaned.is_empty()
-            || cleaned == "MY_GEMINI_API_KEY"
-            || cleaned == "your_gemini_api_key_here"
+            || cleaned.eq_ignore_ascii_case("MY_GEMINI_API_KEY")
+            || cleaned.eq_ignore_ascii_case("YOUR_GEMINI_API_KEY")
+            || cleaned.eq_ignore_ascii_case("your_gemini_api_key_here")
+            || cleaned.eq_ignore_ascii_case("PLACEHOLDER")
+            || cleaned.starts_with("YOUR_")
         {
             None
         } else {
@@ -311,10 +318,45 @@ pub fn get_gemini_api_key() -> Option<String> {
         }
     };
 
-    std::env::var("GEMINI_API_KEY")
-        .ok()
-        .and_then(sanitize)
-        .or_else(|| std::env::var("GOOGLE_API_KEY").ok().and_then(sanitize))
+    for key in ["AICODERISK_GEMINI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"] {
+        if let Some(found) = lookup(key).and_then(sanitize) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+pub fn get_gemini_api_key() -> Option<String> {
+    resolve_gemini_api_key_with(|k| std::env::var(k).ok())
+}
+
+pub fn resolve_gemini_model_with<F>(mut lookup: F) -> String
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    let is_safe_model_id = |val: &str| {
+        !val.is_empty()
+            && val.len() <= 80
+            && !val.starts_with("YOUR_")
+            && !val.eq_ignore_ascii_case("PLACEHOLDER")
+            && val
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_'))
+    };
+
+    for key in ["AICODERISK_GEMINI_MODEL", "GEMINI_MODEL"] {
+        if let Some(raw) = lookup(key) {
+            let cleaned = raw.trim().trim_matches(|c| c == '"' || c == '\'').trim();
+            if is_safe_model_id(cleaned) {
+                return cleaned.to_string();
+            }
+        }
+    }
+    DEFAULT_GEMINI_MODEL.to_string()
+}
+
+pub fn resolve_gemini_model() -> String {
+    resolve_gemini_model_with(|k| std::env::var(k).ok())
 }
 
 fn generate_prompt_nonce() -> String {
@@ -598,7 +640,8 @@ pub async fn analyze_code_with_context(
 
     // Step 2: Optional Gemini 4 Hydrogen AI Security Audit (with secrets strictly redacted before outbound call)
     let api_key = get_gemini_api_key();
-    let mut provider_label = "AICodeRisk V2 (Rust AST + Deterministic Security Engine)".to_string();
+    let mut provider_label =
+        "AI Code Risk Analyzer (Rust AST + Deterministic Security Engine)".to_string();
     let mut note_text: Option<String> = None;
 
     if let Some(ref key) = api_key {
@@ -700,7 +743,7 @@ pub async fn analyze_code_with_context(
         }
     } else {
         note_text = Some(
-            "GEMINI_API_KEY not configured in .env; running deterministic Rust AST & security engine"
+            "AICODERISK_GEMINI_API_KEY / GEMINI_API_KEY not configured; running deterministic Rust AST & security engine"
                 .to_string(),
         );
     }
@@ -907,5 +950,24 @@ mod tests {
             .message
             .unwrap_or_default()
             .contains("exceeds maximum limit"));
+    }
+
+    #[test]
+    fn resolves_gemini_model_with_aicoderisk_precedence_and_sanitization() {
+        let mut vars = std::collections::HashMap::new();
+        vars.insert("AICODERISK_GEMINI_MODEL", "gemini-4-hydrogen".to_string());
+        vars.insert("GEMINI_MODEL", "gemini-2.5-flash".to_string());
+        assert_eq!(
+            resolve_gemini_model_with(|k| vars.get(k).cloned()),
+            "gemini-4-hydrogen"
+        );
+
+        vars.insert("AICODERISK_GEMINI_MODEL", "../bad/path?query=1".to_string());
+        assert_eq!(
+            resolve_gemini_model_with(|k| vars.get(k).cloned()),
+            "gemini-2.5-flash"
+        );
+
+        assert_eq!(resolve_gemini_model_with(|_| None), DEFAULT_GEMINI_MODEL);
     }
 }

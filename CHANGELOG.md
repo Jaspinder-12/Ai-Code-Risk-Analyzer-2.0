@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.2.0] - 2026-11-29
 
 ### Added
-- **AICodeRisk V2 Rust Security Engine**:
+- **AI Code Risk Analyzer Rust Security Engine**:
   - Tree-sitter AST parsing (`python`, `javascript`, `typescript`, `java`, `go`, `rust`) with import-alias resolution, column/span tracking, syntax-error recovery, and intra-procedural source-to-sink taint traces (`src/parsers/`, `src/detectors/ast_detectors.rs`).
   - Versioned **MITRE CWE v4.16** catalog (`src/cwe/`), centralized **VulnerabilityRule** & **LanguageCapability** registries (`src/rules/`), and **MITRE ATT&CK Enterprise v16.1** contextual mappings (`src/attack_mapping/`).
   - Context-aware **Secrets Engine** with entropy scoring, test/placeholder suppression, and mandatory credential redaction across reports, AI prompts, and exports (`src/secrets/`).

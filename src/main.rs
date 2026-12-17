@@ -39,21 +39,22 @@ use crate::diagnostics::{
 };
 use crate::handlers::{
     api_analyze_bundle_handler, api_analyze_handler, api_batch_remediate_handler,
-    api_preset_handler, capabilities_handler, export_handler, favicon_ico_handler,
+    api_preset_handler, capabilities_handler, export_handler, fallback_handler, favicon_ico_handler,
     firebase_config_json_handler, health_handler, htmx_analyze_handler,
     htmx_classic_analyze_handler, htmx_classic_filter_handler, htmx_classic_restore_handler,
     htmx_filter_handler, htmx_preset_handler, htmx_restore_handler, index_handler,
-    solar_shield_icon_handler, static_app_css, static_apple_touch_icon_handler,
+    manifest_handler, solar_shield_icon_handler, static_app_css, static_apple_touch_icon_handler,
     static_favicon_32_handler, static_firebase_client_js, static_htmx_js, static_logo_png_handler,
+    static_pwa_192_handler, static_pwa_512_handler, static_pwa_maskable_512_handler,
     static_risk_heatmap_3d_js, static_risk_trendline_js, AppState,
 };
 
 const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; \
-script-src 'self' 'unsafe-inline' https://www.gstatic.com; \
+script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.googletagmanager.com; \
 style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
 font-src 'self' https://fonts.gstatic.com; \
 img-src 'self' data: https:; \
-connect-src 'self' https://www.gstatic.com https://*.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; \
+connect-src 'self' https://www.gstatic.com https://www.googletagmanager.com https://*.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; \
 frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; \
 object-src 'none'; \
 base-uri 'self'; \
@@ -129,6 +130,14 @@ pub fn build_router(state: AppState) -> Router {
             "/static/apple-touch-icon.png",
             get(static_apple_touch_icon_handler),
         )
+        .route("/static/pwa-192x192.png", get(static_pwa_192_handler))
+        .route("/static/pwa-512x512.png", get(static_pwa_512_handler))
+        .route(
+            "/static/pwa-maskable-512x512.png",
+            get(static_pwa_maskable_512_handler),
+        )
+        .route("/manifest.webmanifest", get(manifest_handler))
+        .route("/manifest.json", get(manifest_handler))
         .route(
             "/assets/aistudio/icon_old_efbc8d2f.png",
             get(solar_shield_icon_handler),
@@ -152,6 +161,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/htmx/filter", get(htmx_filter_handler))
         .route("/api/export/:format", get(export_handler))
         .route("/api/batch-remediate", post(api_batch_remediate_handler))
+        .fallback(fallback_handler)
         .layer(DefaultBodyLimit::max(150 * 1024 * 1024))
         .layer(middleware::from_fn(security_headers_middleware))
         .layer(TraceLayer::new_for_http())
@@ -168,12 +178,16 @@ async fn main() {
         Err(err) => format!("failed to parse ({})", err),
     };
 
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "ai_code_risk_analyzer=info,tower_http=info".into()),
-        )
-        .init();
+    let log_spec = std::env::var("AICODERISK_LOG")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .or_else(|| std::env::var("RUST_LOG").ok().filter(|v| !v.trim().is_empty()))
+        .unwrap_or_else(|| "ai_code_risk_analyzer=info,tower_http=info".to_string());
+
+    let env_filter = tracing_subscriber::EnvFilter::try_new(&log_spec)
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("ai_code_risk_analyzer=info,tower_http=info"));
+
+    tracing_subscriber::fmt().with_env_filter(env_filter).init();
 
     let port_res = resolve_server_port();
     let env_audit = evaluate_runtime_env_audit();
@@ -203,7 +217,7 @@ async fn main() {
                     .all(|i| matches!(i.kind, config::ConfigIssueKind::Missing));
             if all_missing {
                 tracing::warn!(
-                    "Firebase configuration is not provisioned (no FIREBASE_* env vars or {}); starting in local workbench mode without cloud sync",
+                    "Firebase configuration is not provisioned (no AICODERISK_FIREBASE_* / FIREBASE_* env vars or {}); starting in local workbench mode without cloud sync",
                     config::FIREBASE_RUNTIME_CONFIG_FILE
                 );
             } else {
@@ -248,8 +262,16 @@ async fn main() {
     };
 
     let bound_addr = listener.local_addr().unwrap_or(addr);
+    let app_name = config::resolve_app_name();
+    let service_name = config::resolve_service_name();
+    let database_name = config::resolve_database_name();
     tracing::info!(
-        "AICodeRisk V2 Rust Security Server listening on http://{}",
+        app = %app_name,
+        service = %service_name,
+        database = %database_name,
+        "{} ({}) listening on http://{}",
+        app_name,
+        service_name,
         bound_addr
     );
 

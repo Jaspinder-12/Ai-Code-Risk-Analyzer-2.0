@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-/// Structured errors emitted by the AICodeRisk security analysis engine.
+/// Structured errors emitted by the AI Code Risk Analyzer security engine.
 #[derive(Debug, Error)]
 #[allow(dead_code)]
 pub enum AnalyzerError {

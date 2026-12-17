@@ -29,7 +29,7 @@ fi
 
 # 2. Validate staged file contents for sensitive patterns and unreplaced placeholders
 secret_regex='(AIza[0-9A-Za-z_-]{35}|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|(AKIA|ASIA|AROA|AIDA)[0-9A-Z]{16}|sk_live_[0-9A-Za-z]{16,}|sk-proj-[0-9A-Za-z_-]{16,}|sk-ant-api03-[0-9A-Za-z_-]{16,}|-----BEGIN (RSA|EC|DSA|OPENSSH|PGP|PRIVATE) PRIVATE KEY-----)'
-gemini_assign_regex='(GEMINI_API_KEY|GOOGLE_API_KEY|FIREBASE_API_KEY)[[:space:]]*[:=][[:space:]]*["'\'']?[A-Za-z0-9_-]{24,}["'\'']?'
+gemini_assign_regex='(AICODERISK_GEMINI_API_KEY|AICODERISK_FIREBASE_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|FIREBASE_API_KEY)[[:space:]]*[:=][[:space:]]*["'\'']?[A-Za-z0-9_-]{24,}["'\'']?'
 placeholder_regex='(YOUR_FIREBASE_[A-Z0-9_]+|YOUR_GEMINI_[A-Z0-9_]+|YOUR_MESSAGING_SENDER_ID|YOUR_OAUTH_CLIENT_ID|YOUR_FIRESTORE_DATABASE_ID|MY_GEMINI_API_KEY|MY_FIREBASE_API_KEY|remixed-project-id)'
 
 while IFS= read -r file; do

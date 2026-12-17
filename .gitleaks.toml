@@ -1,4 +1,4 @@
-title = "AICodeRisk Gitleaks Configuration"
+title = "AI Code Risk Analyzer Gitleaks Configuration"
 
 [extend]
 useDefault = true
@@ -12,7 +12,7 @@ tags = ["key", "google", "firebase"]
 [[rules]]
 id = "aicode-gemini-env-assignment"
 description = "Hardcoded Gemini or Google API Key assignment"
-regex = '''(?i)(?:GEMINI_API_KEY|GOOGLE_API_KEY)\s*[:=]\s*["']?([A-Za-z0-9_-]{24,})["']?'''
+regex = '''(?i)(?:AICODERISK_GEMINI_API_KEY|AICODERISK_FIREBASE_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY)\s*[:=]\s*["']?([A-Za-z0-9_-]{24,})["']?'''
 secretGroup = 1
 tags = ["key", "gemini"]
 

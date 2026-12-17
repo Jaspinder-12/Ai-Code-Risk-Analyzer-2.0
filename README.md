@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="static/logo.png" alt="AICodeRisk Logo" width="128" height="128" />
+  <img src="static/logo.png" alt="AI Code Risk Analyzer Logo" width="128" height="128" />
 </p>
 
-<h1 align="center">AICodeRisk — AI Code Risk Analyzer</h1>
+<h1 align="center">AI Code Risk Analyzer</h1>
 
 <p align="center">
-  <strong>Full-Stack Rust Security Workbench with Tree-sitter AST &amp; Taint Analysis, 3D Thermal Risk Heatmaps, Threat Intelligence, and Gemini Contextual Remediation</strong>
+  <strong>An AI-powered security analysis platform that detects vulnerabilities, identifies security risks, and provides actionable recommendations for improving code security.</strong>
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-Edition%202021-orange.svg" alt="Rust Edition 2021" /></a>
   <a href="https://github.com/tokio-rs/axum"><img src="https://img.shields.io/badge/Backend-Axum%200.7-blue.svg" alt="Backend: Axum 0.7" /></a>
   <a href="https://htmx.org/"><img src="https://img.shields.io/badge/UI-Askama%20%2B%20HTMX%20%2B%20Three.js-cyan.svg" alt="UI: Askama + HTMX + Three.js" /></a>
-  <a href="https://ai-code-risk-analyzer.ai.studio"><img src="https://img.shields.io/badge/Live%20App-Try%20AICodeRisk-0891b2.svg" alt="Live App: AICodeRisk" /></a>
+  <a href="https://ai-code-risk-analyzer.ai.studio"><img src="https://img.shields.io/badge/Live%20App-AI%20Code%20Risk%20Analyzer-0891b2.svg" alt="Live App: AI Code Risk Analyzer" /></a>
   <a href="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions/workflows/ci.yml"><img src="https://github.com/Jaspinder-12/Ai-Code-Risk-Analyzer-2.0/actions/workflows/ci.yml/badge.svg?branch=main" alt="Rust CI Quality Gate &amp; Build Verification" /></a>
 </p>
 
@@ -28,7 +28,7 @@
 
 ## Overview
 
-**AICodeRisk** is an evidence-based, full-stack Rust static application security testing (SAST) and AI risk analysis workbench. It compiles to a single fast native binary powered by **Axum**, **Askama**, **HTMX**, **Tree-sitter AST parsers**, **Three.js 3D visualizations**, and optional **Gemini AI** contextual remediation—designed to analyze code safely without executing untrusted inputs.
+**AI Code Risk Analyzer** is an evidence-based, full-stack Rust static application security testing (SAST) and AI risk analysis platform (`ai-code-risk-analyzer-api`). It compiles to a single fast native binary powered by **Axum**, **Askama**, **HTMX**, **Tree-sitter AST parsers**, **Three.js 3D visualizations**, and optional **Gemini AI** contextual remediation—designed to analyze code safely without executing untrusted inputs.
 
 ---
 
@@ -82,14 +82,15 @@
 ```text
 Browser (HTMX + Tailwind + Line-Numbered Code Editor + 3D Heatmap + History Drawer)
    │
-   ├── GET  /                          ──▶ Workbench & Classic View UI (embedded logo & favicons)
-   ├── POST /htmx/analyze              ──▶ Axum ──▶ Rust V2 SAST Engine ──▶ Optional Gemini Audit
+   ├── GET  /                          ──▶ Workbench & Classic View UI (embedded logo, PWA icons & SEO)
+   ├── GET  /manifest.webmanifest      ──▶ Web App Manifest (AI Code Risk Analyzer)
+   ├── POST /htmx/analyze              ──▶ Axum ──▶ Rust SAST Engine ──▶ Optional Gemini Audit
    ├── POST /api/analyze               ──▶ Single-file JSON analysis endpoint
    ├── POST /api/analyze-bundle        ──▶ Multi-file repository bundle scan (up to 30 files)
    ├── GET  /api/capabilities          ──▶ Parser tiers, rule catalog & CWE/ATT&CK versions
    ├── GET  /api/export/:format        ──▶ Scoped PDF / CSV / Audit ZIP / JSON downloads
    ├── GET  /firebase-applet-config.json ──▶ Validated runtime Firebase config (when configured)
-   └── GET  /api/health                ──▶ Service status & registry health check
+   └── GET  /api/health                ──▶ Service (`ai-code-risk-analyzer-api`) & DB (`ai_code_risk_analyzer`) status
 ```
 
 ---
@@ -111,7 +112,8 @@ cd Ai-Code-Risk-Analyzer-2.0
 
 # 2. Configure environment variables
 cp .env.example .env
-# Edit .env and optionally set GEMINI_API_KEY and/or FIREBASE_* values for AI Code Risk Analyzer
+# Edit .env and optionally set AICODERISK_GEMINI_API_KEY (or legacy GEMINI_API_KEY)
+# and AICODERISK_FIREBASE_* (or legacy FIREBASE_*) values for AI Code Risk Analyzer
 # Alternative Firebase setup: cp firebase-applet-config.example.json firebase-applet-config.json
 
 # 3. Run the Rust test suite
@@ -123,7 +125,7 @@ cargo run --release
 
 Open **`http://localhost:3000`** in your browser.
 
-> **Startup Firebase Validation**: When `FIREBASE_*` environment variables or `firebase-applet-config.json` are provided for **AI Code Risk Analyzer**, `validate_firebase_config()` verifies configuration completeness, rejects stray quotes/placeholders, and logs exact missing `.env` variable names to `stderr` before binding port `3000`.
+> **Startup Firebase Validation**: When `AICODERISK_FIREBASE_*` / `FIREBASE_*` environment variables or `firebase-applet-config.json` are provided for **AI Code Risk Analyzer**, `validate_firebase_config()` verifies configuration completeness, rejects stray quotes/placeholders, and logs missing variable pairs cleanly before binding port `3000`. See [Firebase & Infrastructure Migration Guide](docs/firebase-migration.md) for non-destructive project migration instructions.
 
 ---
 

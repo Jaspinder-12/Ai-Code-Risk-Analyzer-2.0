@@ -1,4 +1,4 @@
-// Payload-First Security TDD specification for Firestore Rules (AICodeRisk V2).
+// Payload-First Security TDD specification for Firestore Rules (AI Code Risk Analyzer).
 // Verifies the "Dirty Dozen" adversarial payloads against firestore.rules when run
 // under @firebase/rules-unit-testing with the Firestore Emulator.
 

@@ -5,7 +5,7 @@
 ```text
 Ai-Code-Risk-Analyzer-2.0/
 ├── .editorconfig                    # Universal IDE formatting configuration
-├── .env.example                     # Environment variable template (PORT, GEMINI_API_KEY, RUST_LOG)
+├── .env.example                     # Environment variable template (AICODERISK_* + legacy fallbacks)
 ├── .gitignore                       # Ignores target/, bin/, .env*, firebase-applet-config.json, *.zip, *.bundle, *.patch
 ├── .gitleaks.toml                   # Gitleaks rules allowlisting only deterministic SAST test fixtures
 ├── .pre-commit-config.yaml          # Pre-commit framework configuration for Gitleaks
@@ -30,12 +30,16 @@ Ai-Code-Risk-Analyzer-2.0/
 ├── docs/
 │   ├── architecture-decisions.md    # Architecture Decision Records (ADRs)
 │   ├── development.md               # Rust developer setup & testing guide
+│   ├── firebase-migration.md        # Safe Firebase/Firestore & env migration guide
 │   └── security.md                  # Threat model, prompt-injection defense, TLS & secret isolation
 │
 ├── static/
 │   ├── app.css                      # Compiled Tailwind CSS v4 stylesheet
 │   ├── htmx.min.js                  # Self-hosted HTMX 2.0.4 runtime
-│   └── input.css                    # Tailwind source entry
+│   ├── input.css                    # Tailwind source entry
+│   ├── pwa-192x192.png              # PWA standard icon (192x192)
+│   ├── pwa-512x512.png              # PWA splash/share icon (512x512)
+│   └── pwa-maskable-512x512.png     # PWA maskable icon with safe-zone padding
 │
 ├── templates/                       # Compile-time checked Askama HTML templates
 │   ├── index.html                   # Main Workbench & Classic View shell + Upload Guide modal
@@ -43,7 +47,7 @@ Ai-Code-Risk-Analyzer-2.0/
 │   ├── editor_fragment.html         # HTMX preset editor swap with out-of-band results reset
 │   └── classic_results.html         # Classic Light Audit Sheet findings, filters, Raw JSON & export partial
 │
-└── src/                             # Full-stack Rust source code (AICodeRisk V2)
+└── src/                             # Full-stack Rust source code (AI Code Risk Analyzer)
     ├── main.rs                      # Axum HTTP server, /api/analyze*, /api/capabilities, HTMX & exports
     ├── models.rs                    # Backward-compatible V1 + V2 evidence/CWE/ATT&CK domain models
     ├── errors.rs                    # Typed AnalyzerError definitions (thiserror)

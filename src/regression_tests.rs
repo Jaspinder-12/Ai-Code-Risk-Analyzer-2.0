@@ -561,3 +561,136 @@ async fn dual_mode_index_and_hamburger_menu_accessible() {
 
     server_task.abort();
 }
+
+#[tokio::test]
+async fn rebrand_pwa_seo_health_and_error_boundaries_end_to_end() {
+    let state = crate::handlers::AppState::new(crate::build_http_client());
+    let app = crate::build_router(state);
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind ephemeral port");
+    let addr = listener.local_addr().unwrap();
+    let server_task = tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+
+    let base_url = format!("http://{}", addr);
+    let client = reqwest::Client::new();
+
+    // 1. Both UI modes carry official branding, SEO tags, PWA manifest link, and error boundaries
+    for path in ["/", "/?mode=classic"] {
+        let resp = client
+            .get(format!("{}{}", base_url, path))
+            .send()
+            .await
+            .expect("GET index");
+        assert_eq!(resp.status(), reqwest::StatusCode::OK);
+        let html = resp.text().await.expect("html body");
+        assert!(html.contains("<title>AI Code Risk Analyzer</title>"));
+        assert!(html.contains(crate::config::APP_DESCRIPTION));
+        assert!(html.contains("rel=\"manifest\" href=\"/manifest.webmanifest\""));
+        assert!(html.contains("property=\"og:title\" content=\"AI Code Risk Analyzer\""));
+        assert!(html.contains("name=\"twitter:card\" content=\"summary_large_image\""));
+        assert!(html.contains("application/ld+json"));
+        assert!(html.contains("id=\"pwa-install-card\""));
+        assert!(html.contains("htmx:timeout"));
+        assert!(html.contains("ai_code_risk_analyzer_scan_history_v1"));
+        assert!(!html.contains("dependable-circle-9cxst"));
+        assert!(!html.contains(">AICodeRisk<"));
+        assert!(!html.contains("AICodeRisk: Security Audit Sheet"));
+    }
+
+    // 2. PWA Manifest endpoints
+    for manifest_path in ["/manifest.webmanifest", "/manifest.json"] {
+        let resp = client
+            .get(format!("{}{}", base_url, manifest_path))
+            .send()
+            .await
+            .expect("GET manifest");
+        assert_eq!(resp.status(), reqwest::StatusCode::OK);
+        let json: serde_json::Value = resp.json().await.expect("manifest JSON");
+        assert_eq!(json["name"], "AI Code Risk Analyzer");
+        assert_eq!(json["short_name"], "RiskAnalyzer");
+        assert_eq!(json["display"], "standalone");
+        assert_eq!(json["description"], crate::config::APP_DESCRIPTION);
+    }
+
+    // 3. PWA Icon PNG assets
+    for icon_path in [
+        "/static/pwa-192x192.png",
+        "/static/pwa-512x512.png",
+        "/static/pwa-maskable-512x512.png",
+    ] {
+        let resp = client
+            .get(format!("{}{}", base_url, icon_path))
+            .send()
+            .await
+            .expect("GET icon");
+        assert_eq!(resp.status(), reqwest::StatusCode::OK);
+        let bytes = resp.bytes().await.expect("icon bytes");
+        assert!(bytes.len() > 100);
+        assert_eq!(&bytes[0..4], b"\x89PNG");
+    }
+
+    // 4. Health check reflects new service & database identifiers
+    let health_resp = client
+        .get(format!("{}/api/health", base_url))
+        .send()
+        .await
+        .expect("GET /api/health");
+    assert_eq!(health_resp.status(), reqwest::StatusCode::OK);
+    let health_json: serde_json::Value = health_resp.json().await.expect("health JSON");
+    assert_eq!(health_json["app"], "AI Code Risk Analyzer");
+    assert_eq!(health_json["slug"], "ai-code-risk-analyzer");
+    assert_eq!(health_json["service"], "ai-code-risk-analyzer-api");
+    assert_eq!(health_json["database"], "ai_code_risk_analyzer");
+    assert!(health_json["ai_model"].as_str().is_some_and(|m| !m.is_empty()));
+
+    // 5. Branded 404 fallbacks and negative API boundary checks
+    let api_404 = client
+        .get(format!("{}/api/nonexistent-route", base_url))
+        .send()
+        .await
+        .expect("GET unknown API route");
+    assert_eq!(api_404.status(), reqwest::StatusCode::NOT_FOUND);
+    let api_404_json: serde_json::Value = api_404.json().await.expect("404 json");
+    assert_eq!(api_404_json["service"], "ai-code-risk-analyzer-api");
+
+    let htmx_404 = client
+        .get(format!("{}/htmx/nonexistent-route", base_url))
+        .send()
+        .await
+        .expect("GET unknown HTMX route");
+    assert_eq!(htmx_404.status(), reqwest::StatusCode::NOT_FOUND);
+    let htmx_404_html = htmx_404.text().await.expect("htmx 404 html");
+    assert!(htmx_404_html.contains("AI Code Risk Analyzer"));
+
+    let html_404 = client
+        .get(format!("{}/nonexistent-page", base_url))
+        .send()
+        .await
+        .expect("GET unknown HTML page");
+    assert_eq!(html_404.status(), reqwest::StatusCode::NOT_FOUND);
+    let page_404 = html_404.text().await.expect("page 404 html");
+    assert!(page_404.contains("<title>404 Not Found — AI Code Risk Analyzer</title>"));
+    assert!(page_404.contains("Page Not Found (404)"));
+
+    let missing_export = client
+        .get(format!("{}/api/export/pdf?audit_id=does-not-exist", base_url))
+        .send()
+        .await
+        .expect("GET missing export audit");
+    assert_eq!(missing_export.status(), reqwest::StatusCode::NOT_FOUND);
+
+    let empty_analyze = client
+        .post(format!("{}/api/analyze", base_url))
+        .json(&serde_json::json!({ "code": "   \n  " }))
+        .send()
+        .await
+        .expect("POST empty analyze");
+    assert_eq!(empty_analyze.status(), reqwest::StatusCode::BAD_REQUEST);
+
+    server_task.abort();
+}
+

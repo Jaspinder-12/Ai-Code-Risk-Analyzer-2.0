@@ -1,13 +1,13 @@
-# AI Code Risk Analyzer (`AICodeRisk`)
+# AI Code Risk Analyzer (`ai-code-risk-analyzer-api`)
 
 Full-stack Rust SAST & AI risk workbench (`Axum 0.7`, `Askama 0.12`, `HTMX 2.0`, `Tree-sitter 0.25`, `Three.js`).
 
 ## Key Paths
 - `src/`: Rust backend, AST/taint analyzers (`parsers/`, `detectors/`), secret redaction (`secrets/`), scoring/remediation, exporters (`exporter.rs`, `bundle.rs`), handlers, and regression tests.
 - `templates/`: Askama SSR/HTMX views (`index.html`, `results.html`, `classic_results.html`, `editor_fragment.html`).
-- `static/`: Tailwind `app.css`, `htmx.min.js`, 3D heatmap & trendline scripts, `firebase-client.js`.
+- `static/`: Tailwind `app.css`, `htmx.min.js`, PWA icons, 3D heatmap & trendline scripts, `firebase-client.js`.
 - `.agents/skills/` & `.agent/rules/`: Installed agent skills (`token-optimizer`, `superpowers`, `MCC-Skills`) and Token Optimizer rules.
-- `docs/`: Detailed architecture, security, and onboarding docs (Tier 3 reference).
+- `docs/`: Detailed architecture, security, Firebase migration (`firebase-migration.md`), and onboarding docs (Tier 3 reference).
 
 ## Build & Verification Commands
 ```bash
@@ -20,7 +20,7 @@ Runtime server binds `0.0.0.0:3000` (`npm run dev`).
 
 ## Security & Hygiene Rules
 - Never read, print, or commit `.env`, `firebase-applet-config.json`, `bin/`, or `target/`.
-- Keep `GEMINI_API_KEY` strictly server-side; redact scanned secrets via `secrets::redact_secrets_in_text`.
+- Keep `AICODERISK_GEMINI_API_KEY` / `GEMINI_API_KEY` strictly server-side; redact scanned secrets via `secrets::redact_secrets_in_text`.
 - Validate runtime Firebase config dynamically (`src/config.rs`); never embed config via `include_str!`.
 
 ## Token Optimizer Discipline (Tier 1 Summary)
