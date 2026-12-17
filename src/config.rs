@@ -242,9 +242,9 @@ fn to_env_var_name(key: &str) -> &str {
         "messagingSenderId"
         | "AICODERISK_FIREBASE_MESSAGING_SENDER_ID"
         | "FIREBASE_MESSAGING_SENDER_ID" => "FIREBASE_MESSAGING_SENDER_ID",
-        "oAuthClientId"
-        | "AICODERISK_FIREBASE_OAUTH_CLIENT_ID"
-        | "FIREBASE_OAUTH_CLIENT_ID" => "FIREBASE_OAUTH_CLIENT_ID",
+        "oAuthClientId" | "AICODERISK_FIREBASE_OAUTH_CLIENT_ID" | "FIREBASE_OAUTH_CLIENT_ID" => {
+            "FIREBASE_OAUTH_CLIENT_ID"
+        }
         "measurementId" | "AICODERISK_FIREBASE_MEASUREMENT_ID" | "FIREBASE_MEASUREMENT_ID" => {
             "FIREBASE_MEASUREMENT_ID"
         }
@@ -1139,7 +1139,10 @@ mod tests {
     #[test]
     fn prefers_aicoderisk_prefixed_firebase_and_service_vars_with_legacy_fallback() {
         let mut vars = HashMap::new();
-        vars.insert("AICODERISK_FIREBASE_PROJECT_ID", "prefixed-risk-proj".to_string());
+        vars.insert(
+            "AICODERISK_FIREBASE_PROJECT_ID",
+            "prefixed-risk-proj".to_string(),
+        );
         vars.insert("FIREBASE_PROJECT_ID", "legacy-project".to_string());
         vars.insert("AICODERISK_FIREBASE_API_KEY", String::new()); // empty must fall back
         vars.insert("FIREBASE_API_KEY", synthetic_api_key());
@@ -1188,14 +1191,8 @@ mod tests {
             resolve_app_url_with(|k| bad_url_vars.get(k).cloned()).as_deref(),
             Some("https://fallback.example.org")
         );
-        assert_eq!(
-            resolve_service_name_with(|_| None),
-            DEFAULT_SERVICE_NAME
-        );
-        assert_eq!(
-            resolve_database_name_with(|_| None),
-            DEFAULT_DATABASE_NAME
-        );
+        assert_eq!(resolve_service_name_with(|_| None), DEFAULT_SERVICE_NAME);
+        assert_eq!(resolve_database_name_with(|_| None), DEFAULT_DATABASE_NAME);
         assert_eq!(resolve_app_name_with(|_| None), APP_NAME);
         assert_eq!(resolve_project_slug_with(|_| None), PROJECT_SLUG);
         assert_eq!(resolve_app_description_with(|_| None), APP_DESCRIPTION);
@@ -1228,14 +1225,23 @@ mod tests {
             "FIREBASE_OAUTH_CLIENT_ID",
             "123456-oldproject.apps.googleusercontent.com".to_string(),
         );
-        vars.insert("AICODERISK_FIREBASE_PROJECT_ID", "aicode-riskanalysiser".to_string());
+        vars.insert(
+            "AICODERISK_FIREBASE_PROJECT_ID",
+            "aicode-riskanalysiser".to_string(),
+        );
         vars.insert("AICODERISK_FIREBASE_API_KEY", synthetic_api_key());
         vars.insert(
             "AICODERISK_FIREBASE_APP_ID",
             "1:37548778581:web:99bf734e83de4b2856e0dc".to_string(),
         );
-        vars.insert("AICODERISK_FIREBASE_MESSAGING_SENDER_ID", "37548778581".to_string());
-        vars.insert("AICODERISK_FIREBASE_MEASUREMENT_ID", "G-53NTBC5Q4Q".to_string());
+        vars.insert(
+            "AICODERISK_FIREBASE_MESSAGING_SENDER_ID",
+            "37548778581".to_string(),
+        );
+        vars.insert(
+            "AICODERISK_FIREBASE_MEASUREMENT_ID",
+            "G-53NTBC5Q4Q".to_string(),
+        );
 
         let cfg = validate_firebase_config_with(
             |k| vars.get(k).cloned(),
@@ -1247,7 +1253,10 @@ mod tests {
         assert_eq!(cfg.project_id, "aicode-riskanalysiser");
         assert_eq!(cfg.firestore_database_id, "(default)");
         assert_eq!(cfg.auth_domain, "aicode-riskanalysiser.firebaseapp.com");
-        assert_eq!(cfg.storage_bucket, "aicode-riskanalysiser.firebasestorage.app");
+        assert_eq!(
+            cfg.storage_bucket,
+            "aicode-riskanalysiser.firebasestorage.app"
+        );
         assert_eq!(cfg.measurement_id, "G-53NTBC5Q4Q");
         assert!(cfg.oauth_client_id.is_empty());
     }

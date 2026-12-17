@@ -606,7 +606,10 @@ pub fn parse_source_program(code: &str, lang_slug: &str, file_path: Option<&str>
             program.unsafe_blocks.push((
                 line,
                 end_line,
-                truncate_utf8(node_text(node, src).lines().next().unwrap_or("").trim(), 256),
+                truncate_utf8(
+                    node_text(node, src).lines().next().unwrap_or("").trim(),
+                    256,
+                ),
             ));
         }
 

@@ -318,7 +318,11 @@ where
         }
     };
 
-    for key in ["AICODERISK_GEMINI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"] {
+    for key in [
+        "AICODERISK_GEMINI_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+    ] {
         if let Some(found) = lookup(key).and_then(sanitize) {
             return Some(found);
         }
@@ -944,7 +948,8 @@ mod tests {
         }));
 
         let over_limit = "a".repeat(MAX_INPUT_BYTES + 1);
-        let err_res = analyze_code_with_context(&client, &over_limit, Some("javascript"), None).await;
+        let err_res =
+            analyze_code_with_context(&client, &over_limit, Some("javascript"), None).await;
         assert_eq!(err_res.status, "analysis_error");
         assert!(err_res
             .message

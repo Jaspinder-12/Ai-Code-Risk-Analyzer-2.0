@@ -307,10 +307,7 @@ pub async fn manifest_handler() -> impl IntoResponse {
     )
 }
 
-pub async fn fallback_handler(
-    uri: axum::http::Uri,
-    headers: axum::http::HeaderMap,
-) -> Response {
+pub async fn fallback_handler(uri: axum::http::Uri, headers: axum::http::HeaderMap) -> Response {
     let path = uri.path();
     let is_htmx = headers
         .get("hx-request")

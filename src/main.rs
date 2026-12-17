@@ -39,8 +39,8 @@ use crate::diagnostics::{
 };
 use crate::handlers::{
     api_analyze_bundle_handler, api_analyze_handler, api_batch_remediate_handler,
-    api_preset_handler, capabilities_handler, export_handler, fallback_handler, favicon_ico_handler,
-    firebase_config_json_handler, health_handler, htmx_analyze_handler,
+    api_preset_handler, capabilities_handler, export_handler, fallback_handler,
+    favicon_ico_handler, firebase_config_json_handler, health_handler, htmx_analyze_handler,
     htmx_classic_analyze_handler, htmx_classic_filter_handler, htmx_classic_restore_handler,
     htmx_filter_handler, htmx_preset_handler, htmx_restore_handler, index_handler,
     manifest_handler, solar_shield_icon_handler, static_app_css, static_apple_touch_icon_handler,
@@ -181,11 +181,16 @@ async fn main() {
     let log_spec = std::env::var("AICODERISK_LOG")
         .ok()
         .filter(|v| !v.trim().is_empty())
-        .or_else(|| std::env::var("RUST_LOG").ok().filter(|v| !v.trim().is_empty()))
+        .or_else(|| {
+            std::env::var("RUST_LOG")
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+        })
         .unwrap_or_else(|| "ai_code_risk_analyzer=info,tower_http=info".to_string());
 
-    let env_filter = tracing_subscriber::EnvFilter::try_new(&log_spec)
-        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("ai_code_risk_analyzer=info,tower_http=info"));
+    let env_filter = tracing_subscriber::EnvFilter::try_new(&log_spec).unwrap_or_else(|_| {
+        tracing_subscriber::EnvFilter::new("ai_code_risk_analyzer=info,tower_http=info")
+    });
 
     tracing_subscriber::fmt().with_env_filter(env_filter).init();
 

@@ -65,10 +65,7 @@ pub fn resolve_server_port_with_primary(
 
     let (chosen_raw, source_label) = match primary_port_raw.and_then(clean_env_value) {
         Some(v) => (Some(v), "AICODERISK_PORT env"),
-        None => (
-            legacy_port_raw.and_then(clean_env_value),
-            "PORT env",
-        ),
+        None => (legacy_port_raw.and_then(clean_env_value), "PORT env"),
     };
 
     match chosen_raw {
@@ -224,7 +221,11 @@ where
 {
     let gemini = lookup_non_empty(
         &mut lookup,
-        &["AICODERISK_GEMINI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"],
+        &[
+            "AICODERISK_GEMINI_API_KEY",
+            "GEMINI_API_KEY",
+            "GOOGLE_API_KEY",
+        ],
     );
     RuntimeEnvAudit {
         gemini_api_key: classify_env_status(
@@ -275,7 +276,10 @@ where
         firebase_oauth_client_id: classify_env_status(
             lookup_non_empty(
                 &mut lookup,
-                &["AICODERISK_FIREBASE_OAUTH_CLIENT_ID", "FIREBASE_OAUTH_CLIENT_ID"],
+                &[
+                    "AICODERISK_FIREBASE_OAUTH_CLIENT_ID",
+                    "FIREBASE_OAUTH_CLIENT_ID",
+                ],
             ),
             &["YOUR_FIREBASE_OAUTH_CLIENT_ID"],
         ),
@@ -476,7 +480,8 @@ mod tests {
         vars.insert("AICODERISK_GEMINI_API_KEY", "actual-prefixed-gemini-key");
         vars.insert("AICODERISK_FIREBASE_PROJECT_ID", "prefixed-fb-project");
         vars.insert("FIREBASE_API_KEY", "fallback-firebase-key");
-        let audit = evaluate_runtime_env_audit_with(|k| vars.get(k).map(|v| (*v).to_string()), false);
+        let audit =
+            evaluate_runtime_env_audit_with(|k| vars.get(k).map(|v| (*v).to_string()), false);
         assert!(audit.gemini_api_key.is_loaded());
         assert!(audit.firebase_env_ready());
     }

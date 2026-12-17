@@ -645,7 +645,9 @@ async fn rebrand_pwa_seo_health_and_error_boundaries_end_to_end() {
     assert_eq!(health_json["slug"], "ai-code-risk-analyzer");
     assert_eq!(health_json["service"], "ai-code-risk-analyzer-api");
     assert_eq!(health_json["database"], "ai_code_risk_analyzer");
-    assert!(health_json["ai_model"].as_str().is_some_and(|m| !m.is_empty()));
+    assert!(health_json["ai_model"]
+        .as_str()
+        .is_some_and(|m| !m.is_empty()));
 
     // 5. Branded 404 fallbacks and negative API boundary checks
     let api_404 = client
@@ -677,7 +679,10 @@ async fn rebrand_pwa_seo_health_and_error_boundaries_end_to_end() {
     assert!(page_404.contains("Page Not Found (404)"));
 
     let missing_export = client
-        .get(format!("{}/api/export/pdf?audit_id=does-not-exist", base_url))
+        .get(format!(
+            "{}/api/export/pdf?audit_id=does-not-exist",
+            base_url
+        ))
         .send()
         .await
         .expect("GET missing export audit");
@@ -693,4 +698,3 @@ async fn rebrand_pwa_seo_health_and_error_boundaries_end_to_end() {
 
     server_task.abort();
 }
-
