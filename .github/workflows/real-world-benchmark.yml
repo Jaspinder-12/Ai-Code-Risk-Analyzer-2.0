@@ -1,0 +1,63 @@
+name: Real-world SAST benchmark (isolated)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - benchmark/real-world-sast
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Build, start API, and run synthetic black-box cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout benchmark branch
+        uses: actions/checkout@v6
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Start analyzer API
+        env:
+          PORT: "3000"
+          AICODERISK_LOG: "ai_code_risk_analyzer=warn"
+        run: |
+          ./target/release/ai_code_risk_analyzer > /tmp/aicoderisk.log 2>&1 &
+          echo $! > /tmp/aicoderisk.pid
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/api/health > /tmp/health.json; then
+              cat /tmp/health.json
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/aicoderisk.log
+          exit 1
+
+      - name: Run black-box benchmark
+        run: python3 scripts/real_world_benchmark.py
+
+      - name: Upload benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-world-sast-benchmark-report
+          path: benchmark-results/
+          if-no-files-found: warn
+
+      - name: Stop analyzer
+        if: always()
+        run: |
+          if [ -f /tmp/aicoderisk.pid ]; then
+            kill "$(cat /tmp/aicoderisk.pid)" || true
+          fi
